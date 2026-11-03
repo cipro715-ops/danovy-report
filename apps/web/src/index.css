@@ -148,6 +148,8 @@ button:focus-visible {
 
   .app-chrome,
   .app-tools,
+  .app-nav,
+  .storage-note,
   .import-error {
     display: none !important;
   }

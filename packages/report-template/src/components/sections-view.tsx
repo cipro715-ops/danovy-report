@@ -1,5 +1,6 @@
 import { formatInteger } from '../format.js';
 import type { PlannedSection, TaxReport } from '../types.js';
+import { EditableFaq, EditableText } from './editable.js';
 import {
   ColumnHeading,
   DateValue,
@@ -32,7 +33,7 @@ export function SummarySection({ report, number }: { report: TaxReport; number: 
   return (
     <section data-section="summary" data-number={number} aria-labelledby="section-summary">
       <SectionHeading id="summary" number={number} title={copy.title} />
-      <p className="section-intro">{copy.intro}</p>
+      <EditableText textKey="summary.intro" text={copy.intro} className="section-intro" />
       <table>
         <caption className="sr-only">{copy.title}</caption>
         <thead>
@@ -88,7 +89,8 @@ export function SummarySection({ report, number }: { report: TaxReport; number: 
           ))}
         </tbody>
       </table>
-      <p className="footnote">{copy.note}</p>
+      <EditableText textKey="summary.note" text={copy.note} className="footnote" />
+      <EditableText textKey="currencyNote" text={report.texts.currencyNote} className="footnote" />
     </section>
   );
 }
@@ -104,7 +106,7 @@ export function TransactionsSection({ report, number }: { report: TaxReport; num
       aria-labelledby="section-transactions"
     >
       <SectionHeading id="transactions" number={number} title={copy.title} />
-      <p className="section-intro">{copy.intro}</p>
+      <EditableText textKey="transactions.intro" text={copy.intro} className="section-intro" />
       <table>
         <caption className="sr-only">{copy.title}</caption>
         <thead>
@@ -184,7 +186,7 @@ export function TransactionsSection({ report, number }: { report: TaxReport; num
           ))}
         </tbody>
       </table>
-      <p className="footnote">{copy.note}</p>
+      <EditableText textKey="transactions.note" text={copy.note} className="footnote" />
     </section>
   );
 }
@@ -196,7 +198,7 @@ export function SecuritiesSection({ report, number }: { report: TaxReport; numbe
   return (
     <section data-section="securities" data-number={number} aria-labelledby="section-securities">
       <SectionHeading id="securities" number={number} title={copy.title} />
-      <p className="section-intro">{copy.intro}</p>
+      <EditableText textKey="securities.intro" text={copy.intro} className="section-intro" />
       <table>
         <caption className="sr-only">{copy.title}</caption>
         <thead>
@@ -278,7 +280,7 @@ export function IncomeSection({ report, number }: { report: TaxReport; number: n
   return (
     <section data-section="income" data-number={number} aria-labelledby="section-income">
       <SectionHeading id="income" number={number} title={copy.title} />
-      <p className="section-intro">{copy.intro}</p>
+      <EditableText textKey="income.intro" text={copy.intro} className="section-intro" />
       <table>
         <caption className="sr-only">{copy.title}</caption>
         <thead>
@@ -356,15 +358,20 @@ export function FaqSection({ report, number }: { report: TaxReport; number: numb
   return (
     <section data-section="faq" data-number={number} aria-labelledby="section-faq">
       <SectionHeading id="faq" number={number} title={copy.title} />
-      <p className="section-intro">{copy.intro}</p>
-      <div className="faq-list">
-        {report.faq.map((item) => (
-          <article key={item.question} className="faq-item">
-            <h3>{item.question}</h3>
-            <p>{item.answer}</p>
-          </article>
-        ))}
-      </div>
+      <EditableText textKey="faq.intro" text={copy.intro} className="section-intro" />
+      <EditableFaq
+        fallback={report.faq.map((item) => ({
+          id: item.id,
+          question: item.question,
+          answer: item.answer,
+          source: 'template',
+          overridden: false,
+          deleted: false,
+          stale: false,
+          templateQuestion: item.question,
+          templateAnswer: item.answer,
+        }))}
+      />
     </section>
   );
 }

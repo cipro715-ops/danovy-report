@@ -3,6 +3,7 @@ import { importPlusoCsv } from '@danovy-report/core';
 import type { ImportResult } from '@danovy-report/core';
 import {
   TaxReportView,
+  TemplateScreen,
   describeCoreError,
   isProvisionalTaxYear,
   pragueIsoDate,
@@ -10,8 +11,10 @@ import {
   taxReportForYear,
   taxYearsInImport,
   type ReportMode,
+  type ReportTexts,
   type TaxReport,
 } from '@danovy-report/report-template';
+import { useReportCopy } from './use-report-copy.js';
 
 type LoadState =
   | { readonly status: 'sample' }
@@ -27,17 +30,38 @@ type LoadState =
 
 export function App() {
   const [mode, setMode] = useState<ReportMode>('preview');
+  const [screen, setScreen] = useState<'report' | 'template'>('report');
+  const [clientDraft, setClientDraft] = useState('Ukázkový klient');
+  const [clientId, setClientId] = useState('Ukázkový klient');
   const [load, setLoad] = useState<LoadState>({ status: 'sample' });
+  const copy = useReportCopy(clientId);
 
   const ready = load.status === 'ready' ? load : null;
-  const importedReport = ready === null ? null : reportOrNull(ready);
-  const report = importedReport?.report ?? (load.status === 'sample' ? sampleReport : null);
+  const importedReport = ready === null ? null : reportOrNull(ready, copy.templateTexts, clientId);
   const calculationError = importedReport?.error ?? null;
+  const baseReport = importedReport?.report ?? (load.status === 'sample' ? sampleReport : null);
+  const report = baseReport === null ? null : copy.applyCopy(baseReport);
 
   return (
     <div className="app">
       <header className="app-chrome">
         <strong className="brand">Pluso · Daňové reporty</strong>
+        <nav className="app-nav" aria-label="Obrazovky">
+          <button
+            type="button"
+            aria-pressed={screen === 'report'}
+            onClick={() => setScreen('report')}
+          >
+            Report
+          </button>
+          <button
+            type="button"
+            aria-pressed={screen === 'template'}
+            onClick={() => setScreen('template')}
+          >
+            Šablona
+          </button>
+        </nav>
         <span className="chrome-context">{contextLabel(load, report)}</span>
         <span className="chrome-spacer" />
         <div className="mode-switch" role="group" aria-label="Režim zobrazení">
@@ -71,6 +95,18 @@ export function App() {
         </button>
       </header>
       <div className="app-tools">
+        <label>
+          Klient
+          <input
+            value={clientDraft}
+            onChange={(event) => setClientDraft(event.currentTarget.value)}
+            onBlur={() => {
+              const next = clientDraft.trim();
+              setClientId(next === '' ? 'Ukázkový klient' : next);
+              if (next === '') setClientDraft('Ukázkový klient');
+            }}
+          />
+        </label>
         <label className="btn file-button">
           Nahrát CSV
           <input
@@ -119,6 +155,7 @@ export function App() {
             Zatím ukázková data. Po nahrání CSV se report spočítá v prohlížeči.
           </span>
         )}
+        <p className="storage-note">Úpravy se zatím ukládají jen v tomto prohlížeči.</p>
       </div>
       {load.status === 'error' ? (
         <p className="import-error" role="alert">
@@ -130,9 +167,15 @@ export function App() {
           {calculationError}
         </p>
       ) : null}
-      {report !== null ? (
+      {screen === 'template' ? (
+        <TemplateScreen
+          document={copy.template}
+          onSaveText={copy.saveTemplateText}
+          onSaveFaq={copy.saveTemplateFaq}
+        />
+      ) : report !== null ? (
         <div className="app-preview">
-          <TaxReportView report={report} mode={mode} />
+          <TaxReportView report={report} mode={mode} editor={copy.editor} />
         </div>
       ) : null}
     </div>
@@ -149,16 +192,21 @@ function contextLabel(load: LoadState, report: TaxReport | null): string {
   return 'Import se nezdařil';
 }
 
-function reportOrNull(ready: Extract<LoadState, { status: 'ready' }>): {
+function reportOrNull(
+  ready: Extract<LoadState, { status: 'ready' }>,
+  texts: ReportTexts,
+  clientName: string,
+): {
   report: TaxReport | null;
   error: string | null;
 } {
   try {
     return {
       report: taxReportForYear(ready.imported, ready.year, {
-        clientName: 'Importovaný export',
+        clientName,
         accountId: 'neuvedeno',
         issuedOn: ready.issuedOn,
+        texts,
       }),
       error: null,
     };

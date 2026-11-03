@@ -89,7 +89,7 @@ describe('fixture CSV through the core into the template', () => {
     );
     expect(view.securities).toEqual([]);
     expect(view.incomes).toEqual([]);
-    expect(view.texts.disclaimer).toContain('Pro rok 2024 nejsou daňová pravidla nastavená');
+    expect(view.provisionalNote).toContain('Pro rok 2024 nejsou daňová pravidla nastavená');
   });
 
   it('renders the mapped report with renderToString and the expected sums', () => {

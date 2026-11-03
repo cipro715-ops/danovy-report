@@ -201,7 +201,7 @@ describe('renderToString', () => {
   it('reads section copy, the disclaimer, and FAQ from the report data', () => {
     const report: TaxReport = {
       ...sampleReport,
-      faq: [{ question: 'Vlastní otázka?', answer: 'Vlastní odpověď.' }],
+      faq: [{ id: 'faq-custom', question: 'Vlastní otázka?', answer: 'Vlastní odpověď.' }],
       texts: {
         ...sampleReport.texts,
         notApplicable: 'NEUVEDENO',

@@ -185,4 +185,5 @@ export const sampleReport: TaxReport = {
   incomes: [],
   faq: defaultFaq,
   texts: defaultReportTexts,
+  provisionalNote: null,
 };

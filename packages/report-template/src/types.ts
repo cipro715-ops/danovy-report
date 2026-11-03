@@ -26,6 +26,11 @@ export interface TaxReport {
   readonly incomes: readonly IncomeRow[];
   readonly faq: readonly FaqItem[];
   readonly texts: ReportTexts;
+  /**
+   * Extra sentence for a year without configured rules.
+   * It is not part of the editable disclaimer.
+   */
+  readonly provisionalNote: string | null;
 }
 
 export interface ProductGroupSummary {
@@ -105,6 +110,7 @@ export interface IncomeRow {
 }
 
 export interface FaqItem {
+  readonly id: string;
   readonly question: string;
   readonly answer: string;
 }
@@ -224,6 +230,8 @@ export interface ReportTexts {
   readonly notApplicable: string;
   readonly hiddenInPdf: string;
   readonly currencySuffixCzk: string;
+  /** Shown under the summary. Editable template text. */
+  readonly currencyNote: string;
   /**
    * Shown when the selected year has no configured rules.
    * Placeholders: `{year}`, `{timeTest}`, `{limit}`.

@@ -15,4 +15,6 @@ import '@danovy-report/report-template/styles.css';
 
 `taxReportForYear` vezme výsledek `importPlusoCsv`, zavolá `buildYearReport` a namapuje ho na model šablony. Pole, která jádro nepočítá (ISIN, základ daně, cenné papíry, dividendy), jsou `null`. Rok starší než 2025 jádro umí spočítat jen s `effectiveFromYear` rovným tomu roku; report k tomu řekne, že pravidla pro něj nejsou nastavená.
 
-Tisk je A4. Úvod a časté otázky jedou na pojmenovanou stránku `report-portrait`, široké tabulky na `report-landscape`. Font Inter (SIL OFL) je v `fonts/`.
+Tisk je A4. Úvod a časté otázky jedou na pojmenovanou stránku `report-portrait`, široké tabulky na `report-landscape`. Font Inter (SIL OFL) je v `fonts/`, bez CDN.
+
+Texty šablony a klientské overridy jdou přes `TemplateStore` a `ReportOverridesStore`. Ukládají se jen řetězce, ne CSV a ne vypočtené částky. Vydaný report si zmrazí snímek textů (`freezeIssuedTexts`).
