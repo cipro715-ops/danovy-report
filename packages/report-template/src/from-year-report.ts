@@ -63,7 +63,7 @@ export function taxReportFromYearReport(
   yearReport: YearReport,
   options: TaxReportBuildOptions & { readonly provisional: boolean },
 ): TaxReport {
-  const texts = textsFor(yearReport, options.texts ?? defaultReportTexts, options.provisional);
+  const prepared = textsFor(yearReport, options.texts ?? defaultReportTexts, options.provisional);
   const year = String(yearReport.taxYear);
 
   return {
@@ -79,7 +79,8 @@ export function taxReportFromYearReport(
     securities: [],
     incomes: [],
     faq: defaultFaq,
-    texts,
+    texts: prepared.texts,
+    provisionalNote: prepared.provisionalNote,
   };
 }
 
@@ -96,8 +97,12 @@ export function taxReportForYear(
   });
 }
 
-function textsFor(yearReport: YearReport, texts: ReportTexts, provisional: boolean): ReportTexts {
-  if (!provisional) return texts;
+function textsFor(
+  yearReport: YearReport,
+  texts: ReportTexts,
+  provisional: boolean,
+): { readonly texts: ReportTexts; readonly provisionalNote: string | null } {
+  if (!provisional) return { texts, provisionalNote: null };
   const note = texts.provisionalRulesNote
     .replaceAll('{year}', String(yearReport.taxYear))
     .replaceAll('{timeTest}', czechYearCount(yearReport.rules.timeTestYears))
@@ -105,10 +110,7 @@ function textsFor(yearReport: YearReport, texts: ReportTexts, provisional: boole
       '{limit}',
       formatMoneyCzk(yearReport.rules.valueTestLimitCzk, texts.currencySuffixCzk),
     );
-  return {
-    ...texts,
-    disclaimer: `${texts.disclaimer} ${note}`,
-  };
+  return { texts, provisionalNote: note };
 }
 
 function summariesFor(yearReport: YearReport): readonly ProductGroupSummary[] {

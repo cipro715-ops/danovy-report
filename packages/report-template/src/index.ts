@@ -49,3 +49,45 @@ export {
 } from './from-year-report.js';
 export type { TaxReportBuildOptions } from './from-year-report.js';
 export { describeCoreError } from './core-error-text.js';
+export {
+  TEXT_KEYS,
+  TEXT_KEY_LABELS,
+  addFaqItem,
+  adoptFaqItem,
+  adoptFaqOrder,
+  createDefaultTemplate,
+  deleteFaqItem,
+  emptyOverrides,
+  freezeIssuedTexts,
+  moveFaqItem,
+  reorderFaqItem,
+  resolveCopy,
+  revertText,
+  saveFaqItem,
+  setTextOverride,
+  updateTemplateFaq,
+  updateTemplateText,
+} from './copy/document.js';
+export type {
+  AddedFaqItem,
+  FaqItemOverride,
+  IssuedTextSnapshot,
+  ReportTextOverrides,
+  ResolvedCopy,
+  ResolvedFaqItem,
+  ResolvedText,
+  TemplateDocument,
+  TemplateFaqItem,
+  TextKey,
+  TextOverride,
+} from './copy/document.js';
+export type { ReportEditorController } from './copy/editor.js';
+export {
+  createLocalOverridesStore,
+  createLocalTemplateStore,
+  createMemoryStorage,
+  storedOverridesOrEmpty,
+  storedTemplateOrDefault,
+} from './copy/store.js';
+export type { ReportOverridesStore, TemplateStore, TextStorage } from './copy/store.js';
+export { TemplateScreen } from './components/TemplateScreen.js';

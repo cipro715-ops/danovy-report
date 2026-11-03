@@ -104,6 +104,20 @@
   font-size: 9.5pt;
 }
 
+.report-subtitle p,
+.section-intro p,
+.footnote p,
+.disclaimer-body p {
+  margin: 0 0 0.35em;
+}
+
+.report-subtitle p:last-child,
+.section-intro p:last-child,
+.footnote p:last-child,
+.disclaimer-body p:last-child {
+  margin-bottom: 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -342,6 +356,157 @@
   margin: 0;
 }
 
+.editable {
+  position: relative;
+}
+
+.edit-toolbar,
+.faq-controls,
+.edit-actions,
+.template-heading,
+.template-faq-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-pencil {
+  border: 0;
+  background: #3b5bdb;
+  color: #fff;
+  border-radius: 8px;
+  padding: 2px 6px;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.editable:hover .edit-pencil,
+.editable:focus-within .edit-pencil {
+  opacity: 1;
+}
+
+.edit-badge {
+  background: #fdf0e6;
+  color: #8a3b0c;
+  border-radius: 10px;
+  padding: 2px 8px;
+  font-size: 8.5pt;
+  font-weight: 700;
+}
+
+.edit-revert,
+.edit-stale button,
+.edit-actions button,
+.faq-controls button,
+.template-nav button,
+.template-heading button {
+  border: 1px solid #c4cad4;
+  background: #fff;
+  color: #1c2230;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.edit-actions button[type='submit'],
+.template-heading button {
+  background: #3b5bdb;
+  border-color: #3b5bdb;
+  color: #fff;
+  font-weight: 700;
+}
+
+.edit-form textarea,
+.template-main textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+  color: #1c2230;
+  border: 1px solid #c4cad4;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.edit-stale,
+.edit-confirm {
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: #fdf6f0;
+  border-left: 3px solid #8a3b0c;
+  color: #1c2230;
+}
+
+.edit-template-preview {
+  margin-top: 6px;
+  color: #3f4c5f;
+}
+
+.template-screen {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  max-width: 1100px;
+  margin: 16px auto;
+  padding: 0 16px 32px;
+}
+
+.template-nav,
+.template-main {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 2px 10px rgba(20, 30, 60, 0.08);
+}
+
+.template-nav h2,
+.template-main h2 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.template-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.template-nav button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
+}
+
+.template-nav button[aria-current='true'] {
+  background: #eef2ff;
+  color: #1e3a8a;
+  border-color: #eef2ff;
+  font-weight: 700;
+}
+
+.template-faq {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.template-faq-row {
+  align-items: flex-start;
+  border: 1px solid #e3e6ec;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.storage-note {
+  color: #3f4c5f;
+  font-size: 0.9rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -373,7 +538,16 @@
     break-before: page;
   }
 
-  .section-collapsed {
+  .section-collapsed,
+  .edit-pencil,
+  .edit-badge,
+  .edit-revert,
+  .edit-stale,
+  .edit-form,
+  .edit-toolbar,
+  .edit-confirm,
+  .faq-controls,
+  .storage-note {
     display: none !important;
   }
 

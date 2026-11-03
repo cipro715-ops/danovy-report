@@ -1,6 +1,8 @@
+import type { ReportEditorController } from '../copy/editor.js';
 import { formatDateCs, formatPeriod } from '../format.js';
 import { planSections } from '../sections.js';
 import type { PlannedSection, ReportMode, TaxReport } from '../types.js';
+import { EditableText, ReportEditorProvider } from './editable.js';
 import {
   CollapsedSection,
   FaqSection,
@@ -39,7 +41,7 @@ function ReportHeader({ report }: { report: TaxReport }) {
     <header className="report-header">
       <div className="report-heading">
         <h1>{`${texts.documentTitle} ${report.taxYear}`}</h1>
-        <p className="report-subtitle">{texts.subtitle}</p>
+        <EditableText textKey="subtitle" text={texts.subtitle} className="report-subtitle" />
         {report.includedProductGroups.length > 0 ? (
           <ul className="chips" aria-label={texts.includedGroupsLabel}>
             {report.includedProductGroups.map((group) => (
@@ -68,37 +70,53 @@ function ReportHeader({ report }: { report: TaxReport }) {
  * Printable tax report. Render-safe for `renderToString`: it does not touch `window`.
  * Screen and print CSS live in `styles.css` (`@danovy-report/report-template/styles.css`).
  */
-export function TaxReportView({ report, mode }: { report: TaxReport; mode: ReportMode }) {
+export function TaxReportView({
+  report,
+  mode,
+  editor = null,
+}: {
+  report: TaxReport;
+  mode: ReportMode;
+  editor?: ReportEditorController | null;
+}) {
   const sections = planSections(report, mode);
   const summary = sections.find((section) => section.id === 'summary') ?? null;
   const following = sections.filter((section) => section.id !== 'summary');
+  const activeEditor = mode === 'preview' ? editor : null;
 
   return (
-    <article className="tax-report">
-      <section className="sheet sheet-portrait" data-sheet="intro">
-        <ReportHeader report={report} />
-        <p className="disclaimer" role="note">
-          {report.texts.disclaimer}
-        </p>
-        {summary === null ? null : summary.hidden ? (
-          <CollapsedSection section={summary} badge={report.texts.hiddenInPdf} />
-        ) : (
-          <SectionBody report={report} section={summary} />
+    <ReportEditorProvider value={activeEditor}>
+      <article className="tax-report">
+        <section className="sheet sheet-portrait" data-sheet="intro">
+          <ReportHeader report={report} />
+          <div className="disclaimer" role="note">
+            <EditableText
+              textKey="disclaimer"
+              text={report.texts.disclaimer}
+              className="disclaimer-body"
+            />
+            {report.provisionalNote ? <p>{report.provisionalNote}</p> : null}
+          </div>
+          {summary === null ? null : summary.hidden ? (
+            <CollapsedSection section={summary} badge={report.texts.hiddenInPdf} />
+          ) : (
+            <SectionBody report={report} section={summary} />
+          )}
+        </section>
+        {following.map((section) =>
+          section.hidden ? (
+            <CollapsedSection key={section.id} section={section} badge={report.texts.hiddenInPdf} />
+          ) : (
+            <section
+              key={section.id}
+              className={`sheet sheet-${section.page}`}
+              data-sheet={section.id}
+            >
+              <SectionBody report={report} section={section} />
+            </section>
+          ),
         )}
-      </section>
-      {following.map((section) =>
-        section.hidden ? (
-          <CollapsedSection key={section.id} section={section} badge={report.texts.hiddenInPdf} />
-        ) : (
-          <section
-            key={section.id}
-            className={`sheet sheet-${section.page}`}
-            data-sheet={section.id}
-          >
-            <SectionBody report={report} section={section} />
-          </section>
-        ),
-      )}
-    </article>
+      </article>
+    </ReportEditorProvider>
   );
 }
