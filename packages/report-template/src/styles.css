@@ -1,0 +1,388 @@
+/**
+ * Sdílené styly šablony daňového reportu pro obrazovku i tisk.
+ * Font Inter (SIL OFL) je v ../fonts, licence v ../fonts/OFL.txt.
+ * Úvod a časté otázky jedou na stránku report-portrait, široké tabulky na report-landscape.
+ */
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/Inter-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/Inter-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/Inter-Bold.woff2') format('woff2');
+}
+
+@page report-portrait {
+  size: A4 portrait;
+  margin: 14mm 12mm;
+}
+
+@page report-landscape {
+  size: A4 landscape;
+  margin: 10mm 8mm;
+}
+
+.tax-report,
+.tax-report *,
+.tax-report *::before,
+.tax-report *::after {
+  box-sizing: border-box;
+}
+
+.tax-report {
+  color: #1c2230;
+  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  font-size: 10pt;
+  font-weight: 400;
+  line-height: 1.45;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.sheet {
+  background: #fff;
+  margin: 18px auto;
+  box-shadow: 0 4px 16px rgba(20, 30, 60, 0.12);
+  border-radius: 4px;
+}
+
+.sheet-portrait {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 14mm 12mm;
+  page: report-portrait;
+}
+
+.sheet-landscape {
+  width: 297mm;
+  min-height: 210mm;
+  padding: 10mm 8mm;
+  page: report-landscape;
+}
+
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  border-bottom: 3px solid #3b5bdb;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.report-heading {
+  min-width: 0;
+}
+
+.report-heading h1 {
+  margin: 0;
+  font-size: 16pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.report-subtitle {
+  margin: 4px 0 0;
+  color: #3f4c5f;
+  font-size: 9.5pt;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  background: #eef2ff;
+  color: #1e3a8a;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-weight: 600;
+  font-size: 9pt;
+}
+
+.report-meta {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 3px 12px;
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 9pt;
+}
+
+.report-meta dt {
+  margin: 0;
+  color: #3f4c5f;
+  text-align: right;
+}
+
+.report-meta dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.disclaimer {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  background: #f4f6fb;
+  border-left: 3px solid #3b5bdb;
+  border-radius: 6px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12pt;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.section-index {
+  flex: 0 0 auto;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: #3b5bdb;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.section-intro {
+  margin: 0 0 8px;
+  color: #3f4c5f;
+}
+
+.footnote {
+  margin: 8px 0 0;
+  color: #3f4c5f;
+  font-size: 8.5pt;
+}
+
+.tax-report table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #d5dbe3;
+}
+
+.tax-report thead {
+  display: table-header-group;
+}
+
+.tax-report tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.tax-report th,
+.tax-report td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #e3e6ec;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tax-report thead th {
+  background: #eef1f6;
+  color: #243044;
+  font-size: 8pt;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: bottom;
+}
+
+.tax-report tbody tr:nth-child(odd) {
+  background: #fbfcfe;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.amount-gain {
+  color: #0f6a32;
+  font-weight: 700;
+}
+
+.amount-loss {
+  color: #9f1d1d;
+  font-weight: 700;
+}
+
+.na {
+  color: #3f4c5f;
+}
+
+.pill {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 2px 8px;
+  font-weight: 700;
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+.pill-yes {
+  background: #e6f6ec;
+  color: #0f6a32;
+}
+
+.pill-no {
+  background: #fdeceb;
+  color: #9f1d1d;
+}
+
+.sheet-landscape {
+  font-size: 8pt;
+}
+
+.sheet-landscape .section-heading {
+  font-size: 11pt;
+}
+
+.sheet-landscape table {
+  font-size: 7.5pt;
+}
+
+.sheet-landscape thead th {
+  font-size: 7pt;
+}
+
+.section-collapsed {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border: 1px dashed #5c6778;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #243044;
+  background: #fafbfc;
+}
+
+.section-collapsed p {
+  margin: 0;
+}
+
+.collapsed-detail {
+  color: #3f4c5f;
+}
+
+.tax-report > .section-collapsed {
+  width: 210mm;
+  margin: 10px auto;
+}
+
+.sheet .section-collapsed {
+  width: auto;
+  margin: 10px 0 0;
+}
+
+.tag {
+  background: #e4e8ee;
+  color: #1c2230;
+  border-radius: 10px;
+  padding: 2px 8px;
+  font-weight: 600;
+  font-size: 8.5pt;
+  white-space: nowrap;
+}
+
+.faq-list {
+  display: grid;
+  gap: 8px;
+}
+
+.faq-item {
+  background: #f6f7fb;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.faq-item h3 {
+  margin: 0 0 4px;
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.faq-item p {
+  margin: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media print {
+  .tax-report {
+    font-size: 10pt;
+  }
+
+  .sheet {
+    box-shadow: none;
+    margin: 0;
+    border-radius: 0;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .tax-report > .sheet:not(:first-child) {
+    break-before: page;
+  }
+
+  .section-collapsed {
+    display: none !important;
+  }
+
+  .tax-report thead {
+    display: table-header-group;
+  }
+
+  .tax-report tbody tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

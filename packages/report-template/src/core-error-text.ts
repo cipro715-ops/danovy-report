@@ -1,0 +1,65 @@
+import {
+  BalanceMismatchError,
+  DuplicateIdError,
+  InsufficientHoldingsError,
+  InvalidDateError,
+  InvalidRowError,
+  isCoreError,
+  NonZeroStartError,
+  TradeLegsError,
+  UnknownFormatError,
+  UnknownTypeError,
+  UnsupportedFeeError,
+} from '@danovy-report/core';
+import { formatQuantity } from './format.js';
+
+/** Czech explanation of a core failure. The English `error.message` is not shown. */
+export function describeCoreError(error: unknown): string {
+  if (error instanceof UnknownFormatError) {
+    const parts = ['Soubor nemá hlavičku známého exportu Pluso.'];
+    if (error.missingColumns.length > 0) {
+      parts.push(`Chybí sloupce: ${error.missingColumns.join(', ')}.`);
+    }
+    if (error.extraColumns.length > 0) {
+      parts.push(`Přebývají sloupce: ${error.extraColumns.join(', ')}.`);
+    }
+    if (error.orderMismatch) {
+      parts.push('Sloupce jsou ve špatném pořadí.');
+    }
+    return parts.join(' ');
+  }
+  if (error instanceof InvalidDateError) {
+    const where = error.rowNumber === null ? '' : ` na řádku ${error.rowNumber}`;
+    return `Datum „${error.value}“${where} není ve tvaru s časovou zónou.`;
+  }
+  if (error instanceof UnknownTypeError) {
+    return `Řádek ${error.rowNumber}: neznámý typ transakce „${error.type}“.`;
+  }
+  if (error instanceof DuplicateIdError) {
+    return `Identifikátor „${error.id}“ je v souboru dvakrát (řádky ${error.firstRowNumber} a ${error.rowNumber}).`;
+  }
+  if (error instanceof BalanceMismatchError) {
+    return `Na řádku ${error.rowNumber} nesedí zůstatek měny ${error.currency}. Export zřejmě není souvislá historie.`;
+  }
+  if (error instanceof NonZeroStartError) {
+    return `Historie měny ${error.currency} nezačíná nulovým zůstatkem (řádek ${error.rowNumber}). Export zřejmě není celá historie účtu.`;
+  }
+  if (error instanceof TradeLegsError) {
+    return `Obchod ${error.sourceOperationId} nemá obě strany (korunu a kryptoměnu).`;
+  }
+  if (error instanceof InsufficientHoldingsError) {
+    const requested = formatQuantity(error.requested, error.requested.decimalPlaces());
+    const available = formatQuantity(error.available, error.available.decimalPlaces());
+    return `Prodej ${error.saleOperationId} chce prodat ${requested} ${error.asset}, ale z otevřených nákupů zbývá jen ${available}. Report se nesestavil, aby nevznikla nulová pořizovací cena.`;
+  }
+  if (error instanceof UnsupportedFeeError) {
+    return `Poplatek obchodu ${error.sourceOperationId} nejde v tomto režimu započítat.`;
+  }
+  if (error instanceof InvalidRowError) {
+    return `Řádek ${error.rowNumber} nejde načíst.`;
+  }
+  if (isCoreError(error)) {
+    return 'Soubor se nepodařilo zpracovat. Zkontrolujte, že jde o celý export Pluso.';
+  }
+  return 'Soubor se nepodařilo zpracovat.';
+}
