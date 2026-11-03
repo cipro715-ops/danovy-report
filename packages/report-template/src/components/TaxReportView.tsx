@@ -1,0 +1,104 @@
+import { formatDateCs, formatPeriod } from '../format.js';
+import { planSections } from '../sections.js';
+import type { PlannedSection, ReportMode, TaxReport } from '../types.js';
+import {
+  CollapsedSection,
+  FaqSection,
+  IncomeSection,
+  SecuritiesSection,
+  SummarySection,
+  TransactionsSection,
+} from './sections-view.js';
+
+function SectionBody({ report, section }: { report: TaxReport; section: PlannedSection }) {
+  const number = section.number;
+  if (number === null) return null;
+
+  switch (section.id) {
+    case 'summary':
+      return <SummarySection report={report} number={number} />;
+    case 'transactions':
+      return <TransactionsSection report={report} number={number} />;
+    case 'securities':
+      return <SecuritiesSection report={report} number={number} />;
+    case 'income':
+      return <IncomeSection report={report} number={number} />;
+    case 'faq':
+      return <FaqSection report={report} number={number} />;
+    default: {
+      const unreachable: never = section.id;
+      return unreachable;
+    }
+  }
+}
+
+function ReportHeader({ report }: { report: TaxReport }) {
+  const texts = report.texts;
+
+  return (
+    <header className="report-header">
+      <div className="report-heading">
+        <h1>{`${texts.documentTitle} ${report.taxYear}`}</h1>
+        <p className="report-subtitle">{texts.subtitle}</p>
+        {report.includedProductGroups.length > 0 ? (
+          <ul className="chips" aria-label={texts.includedGroupsLabel}>
+            {report.includedProductGroups.map((group) => (
+              <li key={group} className="chip">
+                {texts.productGroupLabels[group]}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <dl className="report-meta">
+        <dt>{texts.clientLabel}</dt>
+        <dd>{report.clientName}</dd>
+        <dt>{texts.accountLabel}</dt>
+        <dd>{report.accountId}</dd>
+        <dt>{texts.periodLabel}</dt>
+        <dd>{formatPeriod(report.periodFrom, report.periodTo)}</dd>
+        <dt>{texts.issuedLabel}</dt>
+        <dd>{formatDateCs(report.issuedOn)}</dd>
+      </dl>
+    </header>
+  );
+}
+
+/**
+ * Printable tax report. Render-safe for `renderToString`: it does not touch `window`.
+ * Screen and print CSS live in `styles.css` (`@danovy-report/report-template/styles.css`).
+ */
+export function TaxReportView({ report, mode }: { report: TaxReport; mode: ReportMode }) {
+  const sections = planSections(report, mode);
+  const summary = sections.find((section) => section.id === 'summary') ?? null;
+  const following = sections.filter((section) => section.id !== 'summary');
+
+  return (
+    <article className="tax-report">
+      <section className="sheet sheet-portrait" data-sheet="intro">
+        <ReportHeader report={report} />
+        <p className="disclaimer" role="note">
+          {report.texts.disclaimer}
+        </p>
+        {summary === null ? null : summary.hidden ? (
+          <CollapsedSection section={summary} badge={report.texts.hiddenInPdf} />
+        ) : (
+          <SectionBody report={report} section={summary} />
+        )}
+      </section>
+      {following.map((section) =>
+        section.hidden ? (
+          <CollapsedSection key={section.id} section={section} badge={report.texts.hiddenInPdf} />
+        ) : (
+          <section
+            key={section.id}
+            className={`sheet sheet-${section.page}`}
+            data-sheet={section.id}
+          >
+            <SectionBody report={report} section={section} />
+          </section>
+        ),
+      )}
+    </article>
+  );
+}

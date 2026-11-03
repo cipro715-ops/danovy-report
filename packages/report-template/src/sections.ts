@@ -1,0 +1,69 @@
+import type { PlannedSection, ReportMode, ReportSectionId, TaxReport } from './types.js';
+
+const SECTION_ORDER = ['summary', 'transactions', 'securities', 'income', 'faq'] as const;
+
+const SECTION_PAGE = {
+  summary: 'portrait',
+  transactions: 'landscape',
+  securities: 'landscape',
+  income: 'landscape',
+  faq: 'portrait',
+} as const satisfies Record<ReportSectionId, 'portrait' | 'landscape'>;
+
+export function sectionHasData(report: TaxReport, id: ReportSectionId): boolean {
+  switch (id) {
+    case 'summary':
+      return report.summaries.length > 0;
+    case 'transactions':
+      return report.lots.length > 0;
+    case 'securities':
+      return report.securities.length > 0;
+    case 'income':
+      return report.incomes.length > 0;
+    case 'faq':
+      return report.faq.length > 0;
+    default: {
+      const unreachable: never = id;
+      return unreachable;
+    }
+  }
+}
+
+/**
+ * Sections with rows are numbered in document order.
+ * Empty sections disappear in print and stay collapsed in preview, without taking a number.
+ */
+export function planSections(report: TaxReport, mode: ReportMode): readonly PlannedSection[] {
+  const planned: PlannedSection[] = [];
+  let number = 0;
+
+  for (const id of SECTION_ORDER) {
+    const copy = report.texts.sections[id];
+    const hasData = sectionHasData(report, id);
+    if (!hasData) {
+      if (mode === 'preview') {
+        planned.push({
+          id,
+          title: copy.title,
+          number: null,
+          hidden: true,
+          emptyMessage: copy.emptyMessage,
+          page: SECTION_PAGE[id],
+        });
+      }
+      continue;
+    }
+
+    number += 1;
+    planned.push({
+      id,
+      title: copy.title,
+      number,
+      hidden: false,
+      emptyMessage: copy.emptyMessage,
+      page: SECTION_PAGE[id],
+    });
+  }
+
+  return planned;
+}
