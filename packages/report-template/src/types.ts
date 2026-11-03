@@ -1,0 +1,234 @@
+import type { Decimal, ProductGroup } from '@danovy-report/core';
+
+/**
+ * Prepared view of one tax report.
+ *
+ * Amounts use `Decimal` from `@danovy-report/core`. `null` means the field does
+ * not apply to the product (`isNotApplicable`), which is distinct from a zero
+ * amount. The template does not calculate tax, the time test, or FIFO pairing:
+ * each realized lot is already its own row.
+ */
+export interface TaxReport {
+  readonly clientName: string;
+  readonly accountId: string;
+  readonly taxYear: number;
+  /** Inclusive period start, `YYYY-MM-DD`. */
+  readonly periodFrom: string;
+  /** Inclusive period end, `YYYY-MM-DD`. */
+  readonly periodTo: string;
+  /** Issue date, `YYYY-MM-DD`. */
+  readonly issuedOn: string;
+  /** Product groups the report actually contains (shown in the header). */
+  readonly includedProductGroups: readonly ProductGroup[];
+  readonly summaries: readonly ProductGroupSummary[];
+  readonly lots: readonly RealizedLotRow[];
+  readonly securities: readonly SecuritiesOperationRow[];
+  readonly incomes: readonly IncomeRow[];
+  readonly faq: readonly FaqItem[];
+  readonly texts: ReportTexts;
+}
+
+export interface ProductGroupSummary {
+  readonly productGroup: ProductGroup;
+  /** Number of realized trades. FIFO lots of one trade stay separate in `lots`. */
+  readonly tradeCount: number;
+  readonly incomeCzk: Decimal;
+  readonly expenseCzk: Decimal;
+  readonly gainLossCzk: Decimal;
+  readonly feesCzk: Decimal;
+  /** Informational test status supplied with the data. Not a tax assessment. */
+  readonly testNote: string;
+}
+
+/** One FIFO lot. Securities-only amounts are `null` when the product has none. */
+export interface RealizedLotRow {
+  readonly id: string;
+  readonly productGroup: ProductGroup;
+  readonly productName: string;
+  readonly isinOrId: string | null;
+  readonly lotLabel: string;
+  readonly acquiredOn: string | null;
+  readonly disposedOn: string | null;
+  /**
+   * Evidence flag for the time test. `null` when the test does not apply.
+   * The template does not derive this from the dates.
+   */
+  readonly heldLongerThanTimeTest: boolean | null;
+  readonly currency: string;
+  readonly quantity: Decimal;
+  /**
+   * Decimal places to show for `quantity`.
+   * `Decimal` drops trailing zeros, so the scale stays next to the amount.
+   */
+  readonly quantityFractionDigits: number;
+  readonly acquisitionValue: Decimal | null;
+  readonly disposalValue: Decimal | null;
+  /** Tax base, withholding, or a security deposit. `null` when it does not apply. */
+  readonly taxBase: Decimal | null;
+  readonly gainLoss: Decimal | null;
+}
+
+export interface SecuritiesOperationRow {
+  readonly id: string;
+  readonly issueName: string;
+  readonly isin: string | null;
+  readonly currency: string | null;
+  readonly nominal: Decimal | null;
+  readonly issuerCountry: string | null;
+  readonly operation: string;
+  readonly operationDate: string | null;
+  readonly settlementDate: string | null;
+  readonly quantity: Decimal | null;
+  /** Decimal places for `quantity` when it is present. Ignored when `quantity` is `null`. */
+  readonly quantityFractionDigits: number;
+  readonly price: Decimal | null;
+  /** Accrued interest (AÚV). Zero is a real amount; `null` means not applicable. */
+  readonly accruedInterest: Decimal | null;
+  readonly volume: Decimal | null;
+  readonly fees: Decimal | null;
+  readonly withholdingTax: Decimal | null;
+}
+
+export interface IncomeRow {
+  readonly id: string;
+  readonly incomeType: string;
+  readonly productName: string;
+  readonly payer: string;
+  readonly sourceCountry: string | null;
+  readonly paidOn: string | null;
+  readonly grossAmount: Decimal | null;
+  readonly withholdingTax: Decimal | null;
+  readonly netAmount: Decimal | null;
+  readonly currency: string | null;
+  /** Amount converted to CZK. `null` when no conversion applies. */
+  readonly amountCzk: Decimal | null;
+}
+
+export interface FaqItem {
+  readonly question: string;
+  readonly answer: string;
+}
+
+export type ReportMode = 'preview' | 'print';
+
+export type ReportSectionId = 'summary' | 'transactions' | 'securities' | 'income' | 'faq';
+
+export interface PlannedSection {
+  readonly id: ReportSectionId;
+  readonly title: string;
+  /** 1-based number among sections that have data. `null` when the section is collapsed. */
+  readonly number: number | null;
+  readonly hidden: boolean;
+  readonly emptyMessage: string;
+  readonly page: 'portrait' | 'landscape';
+}
+
+export interface SummarySectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+  readonly note: string;
+  readonly columns: {
+    readonly productGroup: string;
+    readonly tradeCount: string;
+    readonly income: string;
+    readonly expense: string;
+    readonly gainLoss: string;
+    readonly fees: string;
+    readonly testNote: string;
+  };
+}
+
+export interface TransactionSectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+  readonly note: string;
+  readonly columns: {
+    readonly productName: string;
+    readonly isinOrId: string;
+    readonly lot: string;
+    readonly acquiredOn: string;
+    readonly disposedOn: string;
+    readonly heldLonger: string;
+    readonly currency: string;
+    readonly quantity: string;
+    readonly acquisitionValue: string;
+    readonly disposalValue: string;
+    readonly taxBase: string;
+    readonly gainLoss: string;
+  };
+}
+
+export interface SecuritiesSectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+  readonly columns: {
+    readonly issueName: string;
+    readonly isin: string;
+    readonly currency: string;
+    readonly nominal: string;
+    readonly issuerCountry: string;
+    readonly operation: string;
+    readonly operationDate: string;
+    readonly settlementDate: string;
+    readonly quantity: string;
+    readonly priceAndAccrued: string;
+    readonly volume: string;
+    readonly fees: string;
+    readonly withholdingTax: string;
+  };
+}
+
+export interface IncomeSectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+  readonly columns: {
+    readonly incomeType: string;
+    readonly productName: string;
+    readonly payer: string;
+    readonly sourceCountry: string;
+    readonly paidOn: string;
+    readonly grossAmount: string;
+    readonly withholdingTax: string;
+    readonly netAmount: string;
+    readonly currency: string;
+    readonly amountCzk: string;
+  };
+}
+
+export interface FaqSectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+}
+
+/**
+ * Editable copy. Components render these strings and do not embed section titles,
+ * the disclaimer, or FAQ text.
+ */
+export interface ReportTexts {
+  readonly documentTitle: string;
+  readonly subtitle: string;
+  readonly disclaimer: string;
+  readonly clientLabel: string;
+  readonly accountLabel: string;
+  readonly periodLabel: string;
+  readonly issuedLabel: string;
+  readonly includedGroupsLabel: string;
+  readonly productGroupLabels: Readonly<Record<ProductGroup, string>>;
+  readonly yes: string;
+  readonly no: string;
+  readonly notApplicable: string;
+  readonly hiddenInPdf: string;
+  readonly currencySuffixCzk: string;
+  readonly sections: {
+    readonly summary: SummarySectionTexts;
+    readonly transactions: TransactionSectionTexts;
+    readonly securities: SecuritiesSectionTexts;
+    readonly income: IncomeSectionTexts;
+    readonly faq: FaqSectionTexts;
+  };
+}
