@@ -1,4 +1,4 @@
-import type { ReportTexts } from './types.js';
+import type { FaqItem, ReportTexts } from './types.js';
 
 export const defaultReportTexts = {
   documentTitle: 'Daňový report',
@@ -20,6 +20,8 @@ export const defaultReportTexts = {
   notApplicable: 'N/A',
   hiddenInPdf: 'skryto v PDF',
   currencySuffixCzk: 'Kč',
+  provisionalRulesNote:
+    'Pro rok {year} nejsou daňová pravidla nastavená. Čísla v reportu jsou jen výpočet jádra (časový test {timeTest}, hodnotový limit {limit}) a nejsou nastavením pro tento rok.',
   sections: {
     summary: {
       title: 'Souhrn realizovaných obchodů podle produktových skupin',
@@ -104,3 +106,26 @@ export const defaultReportTexts = {
     },
   },
 } as const satisfies ReportTexts;
+
+export const defaultFaq: readonly FaqItem[] = [
+  {
+    question: 'Musím report někam odevzdat?',
+    answer:
+      'Report je podklad pro vaši evidenci. Sám o sobě se nikam neodesílá a nenahrazuje daňové přiznání. Jak s ním naložit, posuďte s daňovým poradcem.',
+  },
+  {
+    question: 'Co znamená údaj N/A?',
+    answer:
+      'N/A znamená, že se pole na daný produkt nevztahuje. Nula je naopak skutečná nulová částka, například nulový poplatek nebo nulová srážková daň.',
+  },
+  {
+    question: 'Jak se v tabulce pozná zisk a ztráta?',
+    answer:
+      'Zisk je uveden se znaménkem plus a ztráta se znaménkem minus. Barva řádek jen doplňuje, rozhodující je znaménko.',
+  },
+  {
+    question: 'Je časový test daňovým posouzením?',
+    answer:
+      'Údaj o držení déle než tři roky je jen informativní evidence. Délka testu a případné osvobození závisí na druhu aktiva a na pravidlech pro daný rok. Report to neposuzuje.',
+  },
+];

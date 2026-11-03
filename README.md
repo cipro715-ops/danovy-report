@@ -14,7 +14,7 @@ V repozitáři je pouze anonymizovaná ukázka exportu v `packages/core/test/fix
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`            | Sdílené výpočetní jádro pro prohlížeč i Node. Peníze a množství jdou výhradně přes `decimal.js`. Testy jsou Vitest. |
 | `packages/report-template` | React šablona daňového reportu (náhled i tisk). Částky jdou přes `Decimal` z jádra. Styly a fonty jsou v balíčku.   |
-| `apps/web`                 | React + Vite. Šablona nad ukázkovými daty jako stránky A4, s přepínačem náhled/tisk.                                |
+| `apps/web`                 | React + Vite. Náhled A4, přepínač náhled/tisk a nahrání CSV exportu v prohlížeči.                                   |
 | `apps/api`                 | HTTP API (Fastify) s endpointem `GET /health`.                                                                      |
 | `apps/api/migrations`      | Místo pro SQL migrace PostgreSQL. Schéma zatím není.                                                                |
 | `docker-compose.yml`       | Lokální PostgreSQL.                                                                                                 |

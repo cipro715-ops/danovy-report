@@ -224,6 +224,11 @@ export interface ReportTexts {
   readonly notApplicable: string;
   readonly hiddenInPdf: string;
   readonly currencySuffixCzk: string;
+  /**
+   * Shown when the selected year has no configured rules.
+   * Placeholders: `{year}`, `{timeTest}`, `{limit}`.
+   */
+  readonly provisionalRulesNote: string;
   readonly sections: {
     readonly summary: SummarySectionTexts;
     readonly transactions: TransactionSectionTexts;
