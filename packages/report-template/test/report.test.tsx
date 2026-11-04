@@ -278,4 +278,88 @@ describe('print stylesheet', () => {
     expect(existsSync(new URL('../fonts/Inter-Bold.woff2', import.meta.url))).toBe(true);
     expect(existsSync(new URL('../fonts/OFL.txt', import.meta.url))).toBe(true);
   });
+
+  it('prints the header rule as a 4px gradient, not a flat border', () => {
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const bar = css.match(/\.report-header-bar\s*\{[^}]*\}/)?.[0];
+    expect(bar).toBeDefined();
+    expect(bar).toContain('height: 4px');
+    expect(bar).toContain('linear-gradient(90deg, #02004f, #0a5cff 55%, #16b4e8)');
+    expect(bar).toContain('print-color-adjust: exact');
+    expect(bar).toContain('-webkit-print-color-adjust: exact');
+    expect(css).not.toContain('border-bottom: 3px solid #3b5bdb');
+  });
+});
+
+describe('report header logo', () => {
+  const wordmark = readFileSync(
+    new URL('../assets/pluso-logo-wordmark.svg', import.meta.url),
+    'utf8',
+  );
+  const symbol = readFileSync(new URL('../assets/pluso-logo-symbol.svg', import.meta.url), 'utf8');
+
+  function headerOf(html: string): string {
+    const start = html.indexOf('<header');
+    const end = html.indexOf('</header>');
+    return html.slice(start, end);
+  }
+
+  function ids(html: string, pattern: RegExp): string[] {
+    return [...html.matchAll(pattern)].map((match) => match[1] ?? '');
+  }
+
+  function pathData(svg: string): string[] {
+    return [...svg.matchAll(/<path\b[^>]*\sd="([^"]+)"/g)].map((match) => match[1] ?? '');
+  }
+
+  it('inlines the wordmark SVG with its own gradient and no PNG image', () => {
+    const preview = renderToString(<TaxReportView report={sampleReport} mode="preview" />);
+    const printed = renderToString(<TaxReportView report={sampleReport} mode="print" />);
+
+    for (const html of [preview, printed]) {
+      const header = headerOf(html);
+      expect(header).toContain('<svg');
+      expect(header).toContain('<linearGradient');
+      expect(header).toContain('class="pluso-wordmark"');
+      expect(header).toContain('class="report-header-bar"');
+      expect(header).not.toContain('<img');
+      expect(header.toLowerCase()).not.toContain('.png');
+      expect(header).not.toMatch(/\b(?:src|href|xlink:href)="https?:\/\//);
+      expect(header).not.toContain('<text');
+      expect(header.indexOf('<svg')).toBeLessThan(header.indexOf('<h1'));
+      expect(header.indexOf('report-meta')).toBeLessThan(header.indexOf('<h1'));
+      expect(header.indexOf('<h1')).toBeLessThan(header.indexOf('report-header-bar'));
+
+      const gradientIds = ids(header, /<linearGradient id="([^"]+)"/g);
+      const fillRefs = ids(header, /fill="url\(#([^"]+)\)"/g);
+      expect(gradientIds).toHaveLength(2);
+      expect(fillRefs).toEqual(gradientIds);
+      expect(gradientIds.every((id) => id.startsWith('pluso-'))).toBe(true);
+      expect(header).not.toContain('id="g1"');
+      expect(header).not.toContain('url(#g1)');
+
+      const wordmarkPaths = pathData(wordmark);
+      const symbolPaths = pathData(symbol);
+      expect(wordmarkPaths.length).toBeGreaterThan(0);
+      expect(symbolPaths.length).toBeGreaterThan(0);
+      for (const path of wordmarkPaths) {
+        expect(header).toContain(path);
+      }
+      for (const path of symbolPaths) {
+        expect(header).not.toContain(path);
+      }
+      expect(header).not.toContain('#0055ff');
+    }
+
+    const together = headerOf(preview) + headerOf(printed);
+    const allGradientIds = ids(together, /<linearGradient id="([^"]+)"/g);
+    expect(allGradientIds).toHaveLength(4);
+    expect(new Set(allGradientIds).size).toBe(4);
+
+    expect(existsSync(new URL('../assets/pluso-logo-wordmark.svg', import.meta.url))).toBe(true);
+    expect(existsSync(new URL('../assets/pluso-logo-wordmark-dark.svg', import.meta.url))).toBe(
+      true,
+    );
+    expect(existsSync(new URL('../assets/pluso-logo-symbol.svg', import.meta.url))).toBe(true);
+  });
 });

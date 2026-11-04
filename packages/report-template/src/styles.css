@@ -77,31 +77,50 @@
 }
 
 .report-header {
+  margin-bottom: 18px;
+}
+
+.report-header-top {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  border-bottom: 3px solid #3b5bdb;
-  padding-bottom: 12px;
-  margin-bottom: 14px;
+}
+
+.pluso-wordmark-slot {
+  display: contents;
+}
+
+.pluso-wordmark {
+  display: block;
+  height: 40px;
+  width: 172px;
+  margin: 0 0 0 -4px;
+  flex: 0 0 auto;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
 .report-heading {
   min-width: 0;
+  margin-bottom: 18px;
 }
 
 .report-heading h1 {
-  margin: 0;
-  font-size: 16pt;
+  margin: 26px 0 4px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: 0.02em;
   line-height: 1.2;
 }
 
 .report-subtitle {
-  margin: 4px 0 0;
-  color: #3f4c5f;
-  font-size: 9.5pt;
+  margin: 0;
+  color: #5b6475;
+  font-size: 14px;
+}
+
+.report-header .report-subtitle p {
+  margin: 0;
 }
 
 .report-subtitle p,
@@ -121,33 +140,34 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0 0;
+  gap: 8px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .chip {
-  background: #eef2ff;
-  color: #1e3a8a;
-  border-radius: 20px;
-  padding: 3px 10px;
+  background: #e7eefc;
+  color: #1f3b8f;
+  border-radius: 14px;
+  padding: 5px 12px;
   font-weight: 600;
-  font-size: 9pt;
+  font-size: 13px;
 }
 
 .report-meta {
   display: grid;
   grid-template-columns: auto auto;
-  gap: 3px 12px;
+  gap: 4px 22px;
   margin: 0;
   flex: 0 0 auto;
-  font-size: 9pt;
+  font-size: 13px;
+  text-align: right;
 }
 
 .report-meta dt {
   margin: 0;
-  color: #3f4c5f;
+  color: #5b6475;
   text-align: right;
 }
 
@@ -155,6 +175,13 @@
   margin: 0;
   font-weight: 700;
   text-align: right;
+}
+
+.report-header-bar {
+  height: 4px;
+  background: linear-gradient(90deg, #02004f, #0a5cff 55%, #16b4e8);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
 .disclaimer {
