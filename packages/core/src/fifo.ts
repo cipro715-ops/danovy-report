@@ -59,6 +59,8 @@ interface MutableLot {
   readonly asset: string;
   readonly operationId: string;
   readonly acquiredAt: string;
+  /** Settlement date when present, otherwise the trade timestamp. Used only for the time test. */
+  readonly timeTestAcquiredAt: string;
   readonly sequence: number;
   remainingQty: Decimal;
   remainingCost: Decimal;
@@ -94,6 +96,7 @@ export function computeFifo(trades: readonly Trade[], options?: CalculationOptio
         asset: trade.asset,
         operationId: trade.sourceOperationId,
         acquiredAt: trade.bookedAt,
+        timeTestAcquiredAt: timeTestInstant(trade),
         sequence: trade.sequence,
         remainingQty: trade.quantity,
         remainingCost: acquisitionCost(trade, treatment),
@@ -132,6 +135,18 @@ function sortTrades(trades: readonly Trade[]): Trade[] {
       return left.trade.sequence - right.trade.sequence;
     })
     .map((item) => item.trade);
+}
+
+/**
+ * Instant used for the time test.
+ * Securities use the settlement date. A missing date falls back to the trade timestamp.
+ * Crypto has no settlement date. Noon UTC keeps that calendar day in Europe/Prague.
+ */
+function timeTestInstant(trade: Trade): string {
+  if (trade.productGroup === 'securities' && trade.settlementDate) {
+    return `${trade.settlementDate}T12:00:00Z`;
+  }
+  return trade.bookedAt;
 }
 
 /** ISIN when the export has one, otherwise the asset code (crypto). */
@@ -233,7 +248,7 @@ function consumeSale(state: AssetLots, trade: Trade, treatment: FeeTreatment): F
       costBasisQuote: quoteCost,
       proceedsQuote: quoteProceeds,
       gainLossQuote: quoteProceeds.minus(quoteCost),
-      holdingPeriod: holdingPeriodOf(lot.acquiredAt, trade.bookedAt),
+      holdingPeriod: holdingPeriodOf(lot.timeTestAcquiredAt, timeTestInstant(trade)),
       feeTreatment: treatment,
     });
 

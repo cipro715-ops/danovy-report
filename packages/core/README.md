@@ -60,7 +60,7 @@ FIFO se spočítá z celé historie. Do roku spadají prodeje s `taxYear` rovný
 
 `rules` je jedna sada nebo pole sad. `productGroup` smí být `crypto` nebo `securities`. Každá skupina má vlastní FIFO, časový test a hodnotový test; součty se nesčítají. Pole na vrcholu reportu opakují kryptoměny, když jsou v pravidlech, jinak jedinou předanou skupinu. `groups` nese obě. AÚV dluhopisu je v `accruedInterest` a do nákladů ani příjmů nevstupuje (označeno `pending-tax-advisor`).
 
-Přepočet USD a EUR bere jednotný kurz GFŘ z roku, ve kterém je transakce zaúčtovaná (`GFR_UNIFIED_RATES` v `src/fx-rates.ts`). Meziroční kroky se nezaokrouhlují. Reportované částky v CZK se na konci zaokrouhlí na haléře (`roundCzk`, `ROUND_HALF_UP`).
+Přepočet USD a EUR bere jednotný kurz GFŘ z roku, ve kterém je transakce zaúčtovaná (`GFR_UNIFIED_RATES` v `src/fx-rates.ts`). Meziroční kroky se nezaokrouhlují. Každý reportovaný lot v CZK se pak zaokrouhlí sám na haléře (`roundCzk`, `ROUND_HALF_UP`).
 
 `availableTaxYears(importResult, supportedFromYear)` vrátí roky, ve kterých je obchod, pohyb nebo příjem, a které nejsou starší než `supportedFromYear`. `defaultTaxYear` z nich vybere poslední už uzavřený rok v čase Europe/Prague (rok menší než dnešní). Když takový není, vezme poslední dostupný rok. Stejný `ImportResult` lze předat `buildYearReport` znovu pro jiný rok.
 

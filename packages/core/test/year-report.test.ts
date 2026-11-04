@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   InvalidRulesError,
+  PLUSO_EXPORT_V2,
   buildYearReport,
   decimal,
   importPlusoCsv,
@@ -92,6 +93,26 @@ describe('buildYearReport', () => {
     expect(report.taxable.proceedsCzk.isZero()).toBe(true);
     expect(report.taxable.costsCzk.isZero()).toBe(true);
     expect(report.taxable.gainLossCzk.isZero()).toBe(true);
+  });
+
+  it('applies the same value-test boundary to securities', () => {
+    const atLimit = buildYearReport(securitiesSale('40000', '100000'), 2025, {
+      ...cryptoRules(2025, '100000'),
+      productGroup: 'securities',
+    });
+    expect(atLimit.valueTest.grossProceedsCzk.equals(decimal('100000'))).toBe(true);
+    expect(atLimit.valueTest.exempt).toBe(true);
+    expect(atLimit.lots[0]?.exemptionReason).toBe('value-test');
+    expect(atLimit.lots[0]?.timeTestExempt).toBe(false);
+
+    const above = buildYearReport(securitiesSale('40000', '100000.01'), 2025, {
+      ...cryptoRules(2025, '100000'),
+      productGroup: 'securities',
+    });
+    expect(above.valueTest.grossProceedsCzk.equals(decimal('100000.01'))).toBe(true);
+    expect(above.valueTest.exempt).toBe(false);
+    expect(above.lots[0]?.exempt).toBe(false);
+    expect(above.taxable.gainLossCzk.equals(decimal('60000.01'))).toBe(true);
   });
 
   it('does not exempt the year when gross proceeds are above the configured limit', () => {
@@ -203,6 +224,20 @@ function roundTrip(id: string, boughtAt: string, soldAt: string, proceeds: strin
       leg(`${id}-4`, `${id}-sell`, soldAt, 'Prodej kryptoměny', 'CZK', proceeds),
     ]),
   );
+}
+
+function securitiesSale(cost: string, proceeds: string): ImportResult {
+  const afterBuy = decimal('200000').minus(cost);
+  const afterSell = afterBuy.plus(proceeds);
+  const header = PLUSO_EXPORT_V2.header.join(',');
+  const lines = [
+    `1,dep,2025-01-01T10:00:00+01:00,Dotace uživatelského konta,CZK,200000,0,200000,,,,,,,,`,
+    `2,buy,2025-03-01T10:00:00+01:00,Nákup akcie,CZK,-${cost},0,${afterBuy.toString()},Akcie,Share,CZ0000000001,,CZ,2025-03-03,,`,
+    `3,buy,2025-03-01T10:00:00+01:00,Nákup akcie,SHR,1,0,1,Akcie,Share,CZ0000000001,,CZ,2025-03-03,,`,
+    `4,sell,2025-06-01T10:00:00+02:00,Prodej akcie,SHR,-1,0,0,Akcie,Share,CZ0000000001,,CZ,2025-06-03,,`,
+    `5,sell,2025-06-01T10:00:00+02:00,Prodej akcie,CZK,${proceeds},0,${afterSell.toString()},Akcie,Share,CZ0000000001,,CZ,2025-06-03,,`,
+  ];
+  return importPlusoCsv([header, ...lines].join('\n'));
 }
 
 function saleOf(cost: string, proceeds: string): ImportResult {

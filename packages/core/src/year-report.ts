@@ -7,7 +7,7 @@ import {
 import { computeFifo, type FifoLotRow } from './fifo.js';
 import { Decimal, decimal, roundCzk } from './money.js';
 import type { AccountMovement, ImportResult, IncomeRecord, Trade } from './model.js';
-import { holdingExceedsYears, holdingPeriodOf, taxYearInPrague } from './prague-time.js';
+import { holdingExceedsYears, taxYearInPrague } from './prague-time.js';
 import type { TaxYearRules } from './tax-year-rules.js';
 
 const ZERO = decimal('0');
@@ -231,8 +231,7 @@ function buildGroup(
   );
   const grossProceedsCzk = sumDecimals(yearLots.map((row) => row.proceedsCzk));
   const valueExempt = grossProceedsCzk.lte(rules.valueTestLimitCzk);
-  const tradesByOperation = new Map(groupTrades.map((trade) => [trade.sourceOperationId, trade]));
-  const lots = yearLots.map((row) => classifyLot(row, rules, valueExempt, tradesByOperation));
+  const lots = yearLots.map((row) => classifyLot(row, rules, valueExempt));
   const exemptLots = lots.filter((row) => row.exempt);
   const taxableLots = lots.filter((row) => !row.exempt);
 
@@ -253,44 +252,16 @@ function buildGroup(
   };
 }
 
-function classifyLot(
-  row: FifoLotRow,
-  rules: TaxYearRules,
-  valueExempt: boolean,
-  tradesByOperation: ReadonlyMap<string, Trade>,
-): ReportLotRow {
-  const holdingPeriod = timeTestPeriod(row, tradesByOperation);
-  const timeTestExempt = holdingExceedsYears(holdingPeriod, rules.timeTestYears);
+function classifyLot(row: FifoLotRow, rules: TaxYearRules, valueExempt: boolean): ReportLotRow {
+  const timeTestExempt = holdingExceedsYears(row.holdingPeriod, rules.timeTestYears);
   const exempt = timeTestExempt || valueExempt;
   return {
     ...row,
-    holdingPeriod,
     timeTestExempt,
     valueTestExempt: valueExempt,
     exempt,
     exemptionReason: exemptionReason(timeTestExempt, valueExempt),
   };
-}
-
-/**
- * Securities use settlement dates. A missing date falls back to the trade timestamp.
- * Crypto has no settlement date and always uses the trade timestamp.
- * Noon UTC keeps the calendar day stable in Europe/Prague.
- */
-function timeTestPeriod(
-  row: FifoLotRow,
-  tradesByOperation: ReadonlyMap<string, Trade>,
-): FifoLotRow['holdingPeriod'] {
-  const acquired = timeTestInstant(tradesByOperation.get(row.lotOperationId), row.acquiredAt);
-  const sold = timeTestInstant(tradesByOperation.get(row.saleOperationId), row.soldAt);
-  return holdingPeriodOf(acquired, sold);
-}
-
-function timeTestInstant(trade: Trade | undefined, bookedAt: string): string {
-  if (trade?.productGroup === 'securities' && trade.settlementDate) {
-    return `${trade.settlementDate}T12:00:00Z`;
-  }
-  return bookedAt;
 }
 
 function exemptionReason(timeTestExempt: boolean, valueTestExempt: boolean): ExemptionReason {
@@ -338,39 +309,16 @@ function sumDecimals(values: readonly Decimal[]): Decimal {
   return values.reduce((total, value) => total.plus(value), ZERO);
 }
 
+/** Each reported lot is rounded on its own. Full-precision FIFO is unchanged. */
 function roundReportedLots(rows: readonly FifoLotRow[]): FifoLotRow[] {
-  const groups = new Map<string, FifoLotRow[]>();
-  for (const row of rows) {
-    const list = groups.get(row.saleOperationId);
-    if (list) {
-      list.push(row);
-    } else {
-      groups.set(row.saleOperationId, [row]);
-    }
-  }
-  const rounded = new Map<FifoLotRow, { proceeds: Decimal; cost: Decimal }>();
-  for (const list of groups.values()) {
-    let proceedsLeft = roundCzk(sumDecimals(list.map((row) => row.proceedsCzk)));
-    let costLeft = roundCzk(sumDecimals(list.map((row) => row.costBasisCzk)));
-    list.forEach((row, index) => {
-      const last = index === list.length - 1;
-      const proceeds = last ? proceedsLeft : roundCzk(row.proceedsCzk);
-      const cost = last ? costLeft : roundCzk(row.costBasisCzk);
-      proceedsLeft = proceedsLeft.minus(proceeds);
-      costLeft = costLeft.minus(cost);
-      rounded.set(row, { proceeds, cost });
-    });
-  }
   return rows.map((row) => {
-    const money = rounded.get(row);
-    if (!money) {
-      return row;
-    }
+    const proceedsCzk = roundCzk(row.proceedsCzk);
+    const costBasisCzk = roundCzk(row.costBasisCzk);
     return {
       ...row,
-      proceedsCzk: money.proceeds,
-      costBasisCzk: money.cost,
-      gainLossCzk: money.proceeds.minus(money.cost),
+      proceedsCzk,
+      costBasisCzk,
+      gainLossCzk: proceedsCzk.minus(costBasisCzk),
     };
   });
 }

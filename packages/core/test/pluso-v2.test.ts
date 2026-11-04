@@ -295,7 +295,22 @@ describe('2025 lots from the v2 fixture', () => {
     expect(appleSix?.gainLossCzk.equals(decimal('7611.77'))).toBe(true);
     expect(iwdaTwenty?.costBasisCzk.equals(decimal('34380.54'))).toBe(true);
     expect(iwdaTwenty?.gainLossCzk.equals(decimal('17385.73'))).toBe(true);
-    expect(securities?.totals.gainLossCzk.equals(decimal('37171.96'))).toBe(true);
+    const appleFour = securities?.lots.find(
+      (lot) => lot.asset === 'AAPL' && lot.quantity.equals(decimal('4')),
+    );
+    const appleTwo = securities?.lots.find(
+      (lot) => lot.asset === 'AAPL' && lot.quantity.equals(decimal('2')),
+    );
+    const iwdaFive = securities?.lots.find(
+      (lot) => lot.asset === 'IWDA' && lot.quantity.equals(decimal('5')),
+    );
+    expect(appleFour?.costBasisCzk.equals(decimal('14996.45'))).toBe(true);
+    expect(appleFour?.gainLossCzk.equals(decimal('6821.71'))).toBe(true);
+    expect(appleTwo?.costBasisCzk.equals(decimal('10257.17'))).toBe(true);
+    expect(appleTwo?.gainLossCzk.equals(decimal('651.91'))).toBe(true);
+    expect(iwdaFive?.costBasisCzk.equals(decimal('9000.74'))).toBe(true);
+    expect(iwdaFive?.gainLossCzk.equals(decimal('3940.83'))).toBe(true);
+    expect(securities?.totals.gainLossCzk.equals(decimal('37171.95'))).toBe(true);
     expect(securities?.lots.every((lot) => lot.subtype !== null)).toBe(true);
 
     const microsoft = year.incomes.filter((income) => income.name === 'Microsoft Corp.');
@@ -472,6 +487,9 @@ describe('settlement date versus trade date', () => {
       productGroup: 'securities',
     });
     expect(year.lots[0]?.timeTestExempt).toBe(false);
+    const fifo = computeFifo(parsed.trades);
+    expect(fifo.rows[0]?.holdingPeriod).toEqual(year.lots[0]?.holdingPeriod);
+    expect(fifo.rows[0] ? holdingExceedsYears(fifo.rows[0].holdingPeriod, 3) : true).toBe(false);
     expect(parsed.warnings.some((warning) => warning.code === 'settlement-date-missing')).toBe(
       false,
     );
@@ -485,6 +503,9 @@ describe('tax year selection', () => {
     expect(defaultTaxYear(years, new Date('2026-11-04T12:00:00Z'))).toBe(2025);
     expect(defaultTaxYear([2026], new Date('2026-11-04T12:00:00Z'))).toBe(2026);
     expect(defaultTaxYear([2024], new Date('2026-11-04T12:00:00Z'))).toBe(2024);
+    const listed = [2024, 2025, 2026];
+    expect(defaultTaxYear(listed, new Date('2025-12-31T23:30:00+01:00'))).toBe(2024);
+    expect(defaultTaxYear(listed, new Date('2026-01-01T00:30:00+01:00'))).toBe(2025);
 
     const year2025 = report(2025);
     expect(year2025.lots.some((lot) => lot.saleOperationId === 'coinmate-5637')).toBe(false);

@@ -46,12 +46,12 @@ describe('fixture CSV through the core into the template', () => {
     expect(rulesForTaxYear(2026).effectiveFromYear).toBe(2025);
   });
 
-  it('keeps the core totals: two sales, four FIFO lots, gain shown as +51,13', () => {
+  it('keeps the core totals: two sales, four FIFO lots, gain shown as +51,12', () => {
     expect(yearReport.lots).toHaveLength(4);
     expect(yearReport.valueTest.exempt).toBe(true);
-    expect(yearReport.totals.proceedsCzk.equals(decimal('5249.53'))).toBe(true);
+    expect(yearReport.totals.proceedsCzk.equals(decimal('5249.52'))).toBe(true);
     expect(yearReport.totals.costsCzk.equals(decimal('5198.40'))).toBe(true);
-    expect(formatSignedMoneyCzk(yearReport.totals.gainLossCzk, 'Kč')).toBe('+51,13\u00A0Kč');
+    expect(formatSignedMoneyCzk(yearReport.totals.gainLossCzk, 'Kč')).toBe('+51,12\u00A0Kč');
 
     const crypto = view.summaries.find((row) => row.productGroup === 'crypto');
     const stock = view.summaries.find((row) => row.productGroup === 'stock');
@@ -108,8 +108,8 @@ describe('fixture CSV through the core into the template', () => {
     const preview = renderToString(<TaxReportView report={view} mode="preview" />);
 
     expect(printed).toContain('Importovaný export');
-    expect(printed).toContain('+51,13');
-    expect(printed).toContain('5\u00A0249,53');
+    expect(printed).toContain('+51,12');
+    expect(printed).toContain('5\u00A0249,52');
     expect(printed).toContain('5\u00A0198,40');
     expect(printed).toContain('class="na">N/A</span>');
     expect(printed).toContain('>0,00');
