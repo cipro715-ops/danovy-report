@@ -3,6 +3,7 @@ import { formatDateCs, formatPeriod } from '../format.js';
 import { planSections } from '../sections.js';
 import type { PlannedSection, ReportMode, TaxReport } from '../types.js';
 import { EditableText, ReportEditorProvider } from './editable.js';
+import { PlusoWordmark } from './PlusoWordmark.js';
 import {
   CollapsedSection,
   FaqSection,
@@ -39,6 +40,19 @@ function ReportHeader({ report }: { report: TaxReport }) {
 
   return (
     <header className="report-header">
+      <div className="report-header-top">
+        <PlusoWordmark />
+        <dl className="report-meta">
+          <dt>{texts.clientLabel}</dt>
+          <dd>{report.clientName}</dd>
+          <dt>{texts.accountLabel}</dt>
+          <dd>{report.accountId}</dd>
+          <dt>{texts.periodLabel}</dt>
+          <dd>{formatPeriod(report.periodFrom, report.periodTo)}</dd>
+          <dt>{texts.issuedLabel}</dt>
+          <dd>{formatDateCs(report.issuedOn)}</dd>
+        </dl>
+      </div>
       <div className="report-heading">
         <h1>{`${texts.documentTitle} ${report.taxYear}`}</h1>
         <EditableText textKey="subtitle" text={texts.subtitle} className="report-subtitle" />
@@ -52,16 +66,7 @@ function ReportHeader({ report }: { report: TaxReport }) {
           </ul>
         ) : null}
       </div>
-      <dl className="report-meta">
-        <dt>{texts.clientLabel}</dt>
-        <dd>{report.clientName}</dd>
-        <dt>{texts.accountLabel}</dt>
-        <dd>{report.accountId}</dd>
-        <dt>{texts.periodLabel}</dt>
-        <dd>{formatPeriod(report.periodFrom, report.periodTo)}</dd>
-        <dt>{texts.issuedLabel}</dt>
-        <dd>{formatDateCs(report.issuedOn)}</dd>
-      </dl>
+      <div className="report-header-bar" aria-hidden="true" />
     </header>
   );
 }
