@@ -1,4 +1,4 @@
-import { InvalidRulesError } from './errors.js';
+import { InvalidRulesError, MissingFxRateError } from './errors.js';
 import {
   feeTreatmentForGroup,
   type CalculationOptions,
@@ -159,6 +159,7 @@ export function buildYearReport(
     seen.add(rule.productGroup);
   }
 
+  assertYearRates(importResult, year);
   const groups = ruleList.map((rule) => buildGroup(importResult, year, rule, options));
   const primary = groups.find((group) => group.productGroup === 'crypto') ?? groups[0];
   if (!primary) {
@@ -195,7 +196,9 @@ function buildGroup(
     );
   }
   const feeTreatment = feeTreatmentForGroup(productGroup, options);
-  const groupTrades = importResult.trades.filter((trade) => trade.productGroup === productGroup);
+  const groupTrades = importResult.trades.filter(
+    (trade) => trade.productGroup === productGroup && trade.czkAmount !== null,
+  );
   const fifo = computeFifo(groupTrades, {
     feeTreatmentByGroup: { [productGroup]: feeTreatment },
   });
@@ -360,6 +363,21 @@ function accruedInterestForYear(trades: readonly Trade[], year: number): Accrued
     });
   }
   return entries;
+}
+
+function assertYearRates(importResult: ImportResult, year: number): void {
+  const trade = importResult.trades.find(
+    (item) => item.taxYear === year && item.fxStatus === 'missing',
+  );
+  if (trade) {
+    throw new MissingFxRateError(trade.quoteCurrency, year, trade.sourceOperationId);
+  }
+  const income = importResult.incomes.find(
+    (item) => item.taxYear === year && item.fxStatus === 'missing',
+  );
+  if (income) {
+    throw new MissingFxRateError(income.currency, year, income.sourceOperationId);
+  }
 }
 
 function assertRules(year: number, rules: TaxYearRules): void {

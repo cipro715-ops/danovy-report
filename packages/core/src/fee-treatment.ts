@@ -1,4 +1,4 @@
-import { UnsupportedFeeError } from './errors.js';
+import { InvalidTradeError, UnsupportedFeeError } from './errors.js';
 import type { Decimal } from './money.js';
 import type { Trade } from './model.js';
 
@@ -49,20 +49,31 @@ export function feeTreatmentForGroup(
   return DEFAULT_FEE_TREATMENT_BY_GROUP[group];
 }
 
-/** Acquisition cost of one buy, in CZK. */
+/** Acquisition cost of one buy, in CZK. The trade must already have a CZK amount. */
 export function acquisitionCost(trade: Trade, treatment: FeeTreatment): Decimal {
+  const amount = requiredCzk(trade);
   if (treatment === 'included-in-price') {
-    return trade.czkAmount;
+    return amount;
   }
-  return trade.czkAmount.plus(czkFee(trade));
+  return amount.plus(czkFee(trade));
 }
 
-/** Gross proceeds of one sale, in CZK. */
+/** Gross proceeds of one sale, in CZK. The trade must already have a CZK amount. */
 export function saleProceeds(trade: Trade, treatment: FeeTreatment): Decimal {
+  const amount = requiredCzk(trade);
   if (treatment === 'included-in-price') {
-    return trade.czkAmount;
+    return amount;
   }
-  return trade.czkAmount.minus(czkFee(trade));
+  return amount.minus(czkFee(trade));
+}
+
+function requiredCzk(trade: Trade): Decimal {
+  if (trade.czkAmount === null) {
+    throw new InvalidTradeError(
+      `Trade ${trade.sourceOperationId} has no CZK amount because the jednotný kurz is missing.`,
+    );
+  }
+  return trade.czkAmount;
 }
 
 function czkFee(trade: Trade): Decimal {

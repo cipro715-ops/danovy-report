@@ -42,11 +42,11 @@ Dva řádky se stejným `ID obchodu` a druhem nákup nebo prodej se sloučí do 
 
 `Zůstatek` se kontroluje po měnách jako `předchozí + částka + poplatek`. První pohyb měny musí navazovat na nulový zůstatek (`nonzero-start`), další nesoulad je `balance-mismatch`. Stejné `ID` podruhé je `duplicate-id`. Čísla řádků jsou čísla řádků souboru (hlavička je řádek 1).
 
-V1 přijímá jen obchod s jednou nohou v CZK a jednou v kryptu. V2 navíc čte akcie, ETF, fondy a korporátní dluhopisy (včetně splacení jistiny jako prodeje), hotovost v CZK, USD a EUR, směnu měn a výplaty dividendy, kupónu a úroku. `Zůstatek` se pořád kontroluje jako `předchozí + částka + poplatek`, po kódu z `Měna`. Dividenda, kupón a úrok nejsou obchody: vzejde z nich `IncomeRecord` (čistá částka, srážka, hrubá = součet). Chybějící jednotný kurz u příjmu je varování a částka v CZK zůstane `null`; u obchodu import spadne `missing-fx-rate` a kurz se nevymýšlí.
+V1 přijímá jen obchod s jednou nohou v CZK a jednou v kryptu. V2 navíc čte akcie, ETF, fondy a korporátní dluhopisy (včetně splacení jistiny jako prodeje), hotovost v CZK, USD a EUR, směnu měn a výplaty dividendy, kupónu a úroku. `Zůstatek` se pořád kontroluje jako `předchozí + částka + poplatek`, po kódu z `Měna`. Dividenda, kupón a úrok nejsou obchody: vzejde z nich `IncomeRecord` (čistá částka, srážka, hrubá = součet). Chybějící jednotný kurz u příjmu i u obchodu v cizí měně je varování a částka v CZK zůstane `null`. Import nespadne. `buildYearReport` pro rok, který ten kurz potřebuje, vyhodí `missing-fx-rate`. Ostatní roky se spočítají. Kurz se nevymýšlí.
 
 ### `computeFifo(trades, options?)`
 
-Fronta lotů je samostatná pro každé aktivum a běží přes celou historii. Prodej bere nejstarší loty. Každý spotřebovaný lot je jeden `FifoLotRow`: datum nabytí, množství, nabývací cena, podíl příjmu, zisk nebo ztráta (ztráta je záporná) a doba držení v pražském občanském čase. Poslední díl prodeje i poslední díl lotu se dopočítá ze zbytku, aby se součet nerozešel o zaokrouhlení.
+Fronta lotů cenných papírů je samostatná pro každé ISIN. Krypto a řádek bez ISIN používají kód aktiva. Fronta běží přes celou historii. Prodej bere nejstarší loty. Každý spotřebovaný lot je jeden `FifoLotRow`: datum nabytí, množství, nabývací cena, podíl příjmu, zisk nebo ztráta (ztráta je záporná) a doba držení v pražském občanském čase. Poslední díl prodeje i poslední díl lotu se dopočítá ze zbytku, aby se součet nerozešel o zaokrouhlení.
 
 Prodej bez dostatečného množství vyhodí `insufficient-holdings`. Nulová nabývací cena se nedoplňuje.
 
@@ -54,7 +54,7 @@ Prodej bez dostatečného množství vyhodí `insufficient-holdings`. Nulová na
 
 FIFO se spočítá z celé historie. Do roku spadají prodeje s `taxYear` rovným zvolenému roku a pohyby na účtu z téhož roku. `trades` obsahuje obchody toho roku a také nákupy, z jejichž lotů se v roce prodávalo, aby šel u každého řádku dohledat informační poplatek.
 
-- **Časový test.** Lot je osvobozený, když doba mezi nabytím a prodejem v pražském občanském čase přesáhne `rules.timeTestYears`. Přesné výročí (včetně 29. února posunutého na 28. únor) ještě nestačí. Rozhoduje i čas dne, ne jen datum.
+- **Časový test.** Lot je osvobozený, když prodej padne až na kalendářní den po výročí v čase Europe/Prague. Prodej v den výročí není osvobozený, ať je v kteroukoliv hodinu. 29. únor se v nepřestupném roce posouvá na 28. únor; ten den ještě nestačí.
 - **Hodnotový test.** `valueTest.grossProceedsCzk` je úhrn hrubých příjmů ze všech prodejů krypta v roce, včetně prodejů, které zároveň projdou časovým testem. `valueTest.exempt` je pravda, když je úhrn menší nebo roven `rules.valueTestLimitCzk`. Nad limit se hodnotový test neuplatní na nic; časový test u jednotlivých lotů zůstává.
 - **Součty.** `totals`, `exempt` a `taxable` mají příjmy, náklady a zisk nebo ztrátu. Ztráta zůstává záporná. Osvobozený a zdanitelný díl se v součtu rovnají celkovému. Strop dílčího základu podle § 10 (nesmí klesnout pod nulu) se neaplikuje.
 

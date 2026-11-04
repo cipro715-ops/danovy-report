@@ -9,6 +9,7 @@ import {
 } from './fee-treatment.js';
 import { decimal, type Decimal } from './money.js';
 import type { Trade } from './model.js';
+import type { SecuritiesSubtype } from './transaction.js';
 import { holdingPeriodOf, parseBookedAt, type HoldingPeriod } from './prague-time.js';
 
 const ZERO = decimal('0');
@@ -17,6 +18,10 @@ const ZERO = decimal('0');
 export interface FifoLotRow {
   readonly asset: string;
   readonly productGroup: 'crypto' | 'securities';
+  /** Share, ETF, fund, or bond. `null` for crypto and when the export has no ISIN group. */
+  readonly subtype: SecuritiesSubtype | null;
+  /** Queue key: ISIN when present, otherwise the asset code. */
+  readonly instrumentKey: string;
   readonly quoteCurrency: string;
   readonly saleOperationId: string;
   readonly soldAt: string;
@@ -66,21 +71,25 @@ interface AssetLots {
 }
 
 /**
- * FIFO matching over the whole account history, one queue per asset.
- * Each sale emits one row per lot it consumes. A sale that asks for more than
- * the lots still open throws `InsufficientHoldingsError` and does not invent a zero cost.
+ * FIFO matching over the whole account history.
+ * Securities queues are per ISIN. Crypto and any row without an ISIN use the asset code.
+ * A sale that asks for more than the lots still open throws `InsufficientHoldingsError`
+ * and does not invent a zero cost. Trades with no CZK amount (missing jednotný kurz)
+ * are left out so an earlier year can still be calculated.
  */
 export function computeFifo(trades: readonly Trade[], options?: CalculationOptions): FifoResult {
-  const feeTreatment = uniformFeeTreatment(trades, options);
-  const sorted = sortTrades(trades);
+  const priced = trades.filter((trade) => trade.czkAmount !== null);
+  const feeTreatment = uniformFeeTreatment(priced, options);
+  const sorted = sortTrades(priced);
   const assets = new Map<string, AssetLots>();
   const rows: FifoLotRow[] = [];
 
   for (const trade of sorted) {
     assertTrade(trade);
     const treatment = feeTreatmentForGroup(trade.productGroup, options);
+    const key = instrumentKey(trade);
     if (trade.side === 'buy') {
-      const state = assetState(assets, trade.asset);
+      const state = assetState(assets, key);
       state.lots.push({
         asset: trade.asset,
         operationId: trade.sourceOperationId,
@@ -92,7 +101,7 @@ export function computeFifo(trades: readonly Trade[], options?: CalculationOptio
       });
       continue;
     }
-    rows.push(...consumeSale(assetState(assets, trade.asset), trade, treatment));
+    rows.push(...consumeSale(assetState(assets, key), trade, treatment));
   }
 
   return { feeTreatment, rows, openLots: collectOpenLots(assets) };
@@ -125,6 +134,12 @@ function sortTrades(trades: readonly Trade[]): Trade[] {
     .map((item) => item.trade);
 }
 
+/** ISIN when the export has one, otherwise the asset code (crypto). */
+export function instrumentKey(trade: Pick<Trade, 'isin' | 'asset'>): string {
+  const isin = trade.isin?.trim() ?? '';
+  return isin === '' ? trade.asset : isin;
+}
+
 function assertTrade(trade: Trade): void {
   if (trade.side !== 'buy' && trade.side !== 'sell') {
     throw new InvalidTradeError(`Trade ${trade.sourceOperationId} has an unknown side.`);
@@ -134,6 +149,9 @@ function assertTrade(trade: Trade): void {
   }
   if (!trade.quantity.gt(ZERO)) {
     throw new InvalidTradeError(`Trade ${trade.sourceOperationId} has a non-positive quantity.`);
+  }
+  if (trade.czkAmount === null) {
+    throw new InvalidTradeError(`Trade ${trade.sourceOperationId} has no CZK amount.`);
   }
   if (trade.czkAmount.isNegative()) {
     throw new InvalidTradeError(`Trade ${trade.sourceOperationId} has a negative CZK amount.`);
@@ -201,6 +219,8 @@ function consumeSale(state: AssetLots, trade: Trade, treatment: FeeTreatment): F
     rows.push({
       asset: trade.asset,
       productGroup: trade.productGroup,
+      subtype: trade.subtype,
+      instrumentKey: instrumentKey(trade),
       quoteCurrency: trade.quoteCurrency,
       saleOperationId: trade.sourceOperationId,
       soldAt: trade.bookedAt,

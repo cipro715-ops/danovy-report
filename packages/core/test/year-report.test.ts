@@ -10,10 +10,10 @@ import type { ImportResult, YearReport } from '../src/index.js';
 import { cryptoRules, historyCsv } from './helpers.js';
 
 describe('buildYearReport', () => {
-  it('treats an exact three-year holding as taxable and the next second as exempt', () => {
-    const boughtAt = '2022-01-01T00:30:00+01:00';
-    const exactSale = '2024-12-31T23:30:00Z';
-    const laterSale = '2024-12-31T23:30:01Z';
+  it('treats the anniversary calendar day as taxable and the next day as exempt', () => {
+    const boughtAt = '2022-01-01T10:00:00+01:00';
+    const exactSale = '2025-01-01T15:00:00+01:00';
+    const laterSale = '2025-01-02T09:00:00+01:00';
 
     expect(taxYearInPrague(exactSale)).toBe(2025);
     expect(taxYearInPrague(boughtAt)).toBe(2022);
@@ -29,7 +29,7 @@ describe('buildYearReport', () => {
 
     const later = reportFor(roundTrip('later', boughtAt, laterSale, '1000'), 0);
     expect(later.lots[0]?.holdingPeriod.years).toBe(3);
-    expect(later.lots[0]?.holdingPeriod.seconds).toBe(1);
+    expect(later.lots[0]?.holdingPeriod.days).toBeGreaterThan(0);
     expect(later.lots[0]?.timeTestExempt).toBe(true);
     expect(later.lots[0]?.exemptionReason).toBe('time-test');
 
@@ -42,7 +42,8 @@ describe('buildYearReport', () => {
   it('measures the time test in Prague civil time across a DST offset change', () => {
     const boughtAt = '2022-10-29T23:30:00+02:00';
     const anniversary = '2025-10-29T23:30:00+01:00';
-    const oneSecondLater = '2025-10-29T23:30:01+01:00';
+    const laterSameDay = '2025-10-29T23:30:01+01:00';
+    const nextDay = '2025-10-30T08:00:00+01:00';
     const utcAnniversary = '2025-10-29T21:30:00Z';
 
     const exact = reportFor(roundTrip('dst', boughtAt, anniversary, '1000'), 0);
@@ -50,26 +51,33 @@ describe('buildYearReport', () => {
     expect(exact.lots[0]?.holdingPeriod.exceedsWholeYears).toBe(false);
     expect(exact.lots[0]?.timeTestExempt).toBe(false);
 
-    const later = reportFor(roundTrip('dst-later', boughtAt, oneSecondLater, '1000'), 0);
-    expect(later.lots[0]?.timeTestExempt).toBe(true);
+    const later = reportFor(roundTrip('dst-later', boughtAt, laterSameDay, '1000'), 0);
+    expect(later.lots[0]?.timeTestExempt).toBe(false);
+
+    const followingDay = reportFor(roundTrip('dst-next', boughtAt, nextDay, '1000'), 0);
+    expect(followingDay.lots[0]?.timeTestExempt).toBe(true);
 
     const earlyByUtc = reportFor(roundTrip('dst-utc', boughtAt, utcAnniversary, '1000'), 0);
-    expect(earlyByUtc.lots[0]?.holdingPeriod.years).toBe(2);
+    expect(earlyByUtc.lots[0]?.holdingPeriod.years).toBe(3);
     expect(earlyByUtc.lots[0]?.timeTestExempt).toBe(false);
   });
 
   it('ends a 29 February acquisition three years later on 28 February', () => {
     const boughtAt = '2024-02-29T12:00:00+01:00';
     const anniversary = '2027-02-28T12:00:00+01:00';
-    const oneSecondLater = '2027-02-28T12:00:01+01:00';
+    const laterSameDay = '2027-02-28T18:00:00+01:00';
+    const nextDay = '2027-03-01T08:00:00+01:00';
 
     const exact = reportFor(roundTrip('leap', boughtAt, anniversary, '1000'), 0, 2027);
     expect(exact.lots[0]?.holdingPeriod.years).toBe(3);
     expect(exact.lots[0]?.holdingPeriod.exceedsWholeYears).toBe(false);
     expect(exact.lots[0]?.timeTestExempt).toBe(false);
 
-    const later = reportFor(roundTrip('leap-later', boughtAt, oneSecondLater, '1000'), 0, 2027);
-    expect(later.lots[0]?.timeTestExempt).toBe(true);
+    const later = reportFor(roundTrip('leap-later', boughtAt, laterSameDay, '1000'), 0, 2027);
+    expect(later.lots[0]?.timeTestExempt).toBe(false);
+
+    const followingDay = reportFor(roundTrip('leap-next', boughtAt, nextDay, '1000'), 0, 2027);
+    expect(followingDay.lots[0]?.timeTestExempt).toBe(true);
   });
 
   it('exempts the year when gross proceeds are exactly at the value-test limit', () => {

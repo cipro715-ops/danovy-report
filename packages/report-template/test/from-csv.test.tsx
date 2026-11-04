@@ -13,6 +13,7 @@ import {
   describeCoreError,
   formatSignedMoneyCzk,
   isProvisionalTaxYear,
+  planSections,
   rulesForTaxYear,
   taxReportForYear,
   taxReportFromYearReport,
@@ -53,9 +54,13 @@ describe('fixture CSV through the core into the template', () => {
     expect(formatSignedMoneyCzk(yearReport.totals.gainLossCzk, 'Kč')).toBe('+51,13\u00A0Kč');
 
     const crypto = view.summaries.find((row) => row.productGroup === 'crypto');
-    const securities = view.summaries.find((row) => row.productGroup === 'securities');
+    const stock = view.summaries.find((row) => row.productGroup === 'stock');
+    const etf = view.summaries.find((row) => row.productGroup === 'etf');
+    const fund = view.summaries.find((row) => row.productGroup === 'fund');
+    const bond = view.summaries.find((row) => row.productGroup === 'bond');
     const other = view.summaries.find((row) => row.productGroup === 'other');
-    if (!crypto || !securities || !other) throw new Error('missing summary row');
+    if (!crypto || !stock || !etf || !fund || !bond || !other)
+      throw new Error('missing summary row');
 
     expect(crypto.tradeCount).toBe(2);
     expect(crypto.incomeCzk.equals(yearReport.totals.proceedsCzk)).toBe(true);
@@ -63,8 +68,10 @@ describe('fixture CSV through the core into the template', () => {
     expect(crypto.gainLossCzk.equals(yearReport.totals.gainLossCzk)).toBe(true);
     expect(crypto.feesCzk.isZero()).toBe(true);
     expect(isNotApplicable(crypto.feesCzk)).toBe(false);
-    expect(securities.tradeCount).toBe(0);
-    expect(securities.incomeCzk.isZero()).toBe(true);
+    for (const empty of [stock, etf, fund, bond]) {
+      expect(empty.tradeCount).toBe(0);
+      expect(empty.incomeCzk.isZero()).toBe(true);
+    }
     expect(other.gainLossCzk.isZero()).toBe(true);
 
     expect(
@@ -89,6 +96,10 @@ describe('fixture CSV through the core into the template', () => {
     );
     expect(view.securities).toEqual([]);
     expect(view.incomes).toEqual([]);
+    const printedSections = planSections(view, 'print').map((section) => section.id);
+    expect(printedSections).not.toContain('securities');
+    expect(printedSections).not.toContain('income');
+    expect(printedSections).toEqual(['summary', 'transactions', 'faq']);
     expect(view.provisionalNote).toContain('Pro rok 2024 nejsou daňová pravidla nastavená');
   });
 

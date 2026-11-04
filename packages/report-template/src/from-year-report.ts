@@ -1,19 +1,25 @@
 import {
   buildYearReport,
   decimal,
-  PRODUCT_GROUPS,
   type Decimal,
-  type GroupYearResult,
   type ImportResult,
   type IncomeRecord,
   type ReportLotRow,
+  type SecuritiesSubtype,
   type Trade,
   type YearReport,
 } from '@danovy-report/core';
 import { formatMoneyCzk } from './format.js';
 import { czechYearCount, isProvisionalTaxYear, rulesForProductGroup } from './rules.js';
 import { defaultFaq, defaultReportTexts } from './texts.js';
-import type { ProductGroupSummary, RealizedLotRow, ReportTexts, TaxReport } from './types.js';
+import {
+  REPORT_PRODUCT_GROUPS,
+  type ProductGroupSummary,
+  type RealizedLotRow,
+  type ReportProductGroup,
+  type ReportTexts,
+  type TaxReport,
+} from './types.js';
 
 const ZERO = decimal('0');
 
@@ -71,6 +77,7 @@ export function taxReportFromYearReport(
 ): TaxReport {
   const prepared = textsFor(yearReport, options.texts ?? defaultReportTexts, options.provisional);
   const year = String(yearReport.taxYear);
+  const lots = lotsFor(yearReport);
 
   return {
     clientName: options.clientName,
@@ -79,11 +86,11 @@ export function taxReportFromYearReport(
     periodFrom: `${year}-01-01`,
     periodTo: `${year}-12-31`,
     issuedOn: options.issuedOn,
-    includedProductGroups: yearReport.groups
-      .filter((group) => group.lots.length > 0)
-      .map((group) => group.productGroup),
+    includedProductGroups: REPORT_PRODUCT_GROUPS.filter((group) =>
+      lots.some((lot) => lot.productGroup === group),
+    ),
     summaries: summariesFor(yearReport),
-    lots: lotsFor(yearReport),
+    lots,
     securities: securitiesRows(yearReport),
     incomes: incomeRows(yearReport),
     faq: defaultFaq,
@@ -125,9 +132,17 @@ function textsFor(
 }
 
 function summariesFor(yearReport: YearReport): readonly ProductGroupSummary[] {
-  return PRODUCT_GROUPS.map((productGroup) => {
-    const group = yearReport.groups.find((item) => item.productGroup === productGroup);
-    if (!group) {
+  const lots = yearReport.groups.flatMap((group) => group.lots);
+  const trades = yearReport.groups.flatMap((group) => group.trades);
+  const cryptoExempt =
+    yearReport.groups.find((group) => group.productGroup === 'crypto')?.valueTest.exempt ?? false;
+  const securitiesExempt =
+    yearReport.groups.find((group) => group.productGroup === 'securities')?.valueTest.exempt ??
+    false;
+
+  return REPORT_PRODUCT_GROUPS.map((productGroup) => {
+    const groupLots = lots.filter((lot) => displayGroup(lot) === productGroup);
+    if (groupLots.length === 0) {
       return {
         productGroup,
         tradeCount: 0,
@@ -135,17 +150,22 @@ function summariesFor(yearReport: YearReport): readonly ProductGroupSummary[] {
         expenseCzk: ZERO,
         gainLossCzk: ZERO,
         feesCzk: ZERO,
-        testNote: 'Žádný realizovaný obchod.',
+        testNote:
+          productGroup === 'other' ? 'Žádný realizovaný obchod.' : 'Žádný realizovaný prodej.',
       };
     }
+    const valueExempt = productGroup === 'crypto' ? cryptoExempt : securitiesExempt;
     return {
       productGroup,
-      tradeCount: new Set(group.lots.map((lot) => lot.saleOperationId)).size,
-      incomeCzk: group.totals.proceedsCzk,
-      expenseCzk: group.totals.costsCzk,
-      gainLossCzk: group.totals.gainLossCzk,
-      feesCzk: informationalSellFeesCzk(group.trades, yearReport.taxYear),
-      testNote: groupTestNote(group),
+      tradeCount: new Set(groupLots.map((lot) => lot.saleOperationId)).size,
+      incomeCzk: groupLots.reduce((total, lot) => total.plus(lot.proceedsCzk), ZERO),
+      expenseCzk: groupLots.reduce((total, lot) => total.plus(lot.costBasisCzk), ZERO),
+      gainLossCzk: groupLots.reduce((total, lot) => total.plus(lot.gainLossCzk), ZERO),
+      feesCzk: informationalSellFeesCzk(
+        trades.filter((trade) => tradeDisplay(trade) === productGroup),
+        yearReport.taxYear,
+      ),
+      testNote: lotsTestNote(groupLots, valueExempt),
     };
   });
 }
@@ -158,17 +178,34 @@ function informationalSellFeesCzk(trades: readonly Trade[], year: number): Decim
     .reduce((total, trade) => total.plus(trade.fee), ZERO);
 }
 
-function groupTestNote(group: GroupYearResult): string {
-  if (group.lots.length === 0) return 'Žádný realizovaný prodej.';
-  const passed = group.lots.filter((lot) => lot.timeTestExempt).length;
+function lotsTestNote(lots: readonly ReportLotRow[], valueExempt: boolean): string {
+  if (lots.length === 0) return 'Žádný realizovaný prodej.';
+  const passed = lots.filter((lot) => lot.timeTestExempt).length;
   const time =
     passed === 0
       ? 'Časový test u lotů ne.'
-      : passed === group.lots.length
+      : passed === lots.length
         ? 'Loty splňují časový test.'
         : 'Časový test jen u části lotů.';
-  const value = group.valueTest.exempt ? 'Hodnotový test v limitu.' : 'Hodnotový test nad limitem.';
+  const value = valueExempt ? 'Hodnotový test v limitu.' : 'Hodnotový test nad limitem.';
   return `Informativní. ${value} ${time}`;
+}
+
+function displayGroup(lot: ReportLotRow): ReportProductGroup {
+  if (lot.productGroup === 'crypto') return 'crypto';
+  return subtypeGroup(lot.subtype);
+}
+
+function tradeDisplay(trade: Trade): ReportProductGroup {
+  if (trade.productGroup === 'crypto') return 'crypto';
+  return subtypeGroup(trade.subtype);
+}
+
+function subtypeGroup(subtype: SecuritiesSubtype | null): ReportProductGroup {
+  if (subtype === 'stock' || subtype === 'etf' || subtype === 'fund' || subtype === 'bond') {
+    return subtype;
+  }
+  return 'other';
 }
 
 const INCOME_LABEL: Record<IncomeRecord['kind'], string> = {
@@ -195,7 +232,7 @@ function lotRow(lot: ReportLotRow, ordinal: number, trades: readonly Trade[]): R
     trades.find((trade) => trade.sourceOperationId === lot.lotOperationId);
   return {
     id: `${lot.saleOperationId}:${lot.lotOperationId}:${ordinal}`,
-    productGroup: lot.productGroup,
+    productGroup: displayGroup(lot),
     productName: described?.name ?? lot.asset,
     isinOrId: described?.isin ?? null,
     lotLabel: `${lot.saleOperationId} · lot ${ordinal}`,
@@ -245,7 +282,7 @@ function incomeRows(yearReport: YearReport) {
     id: income.id,
     incomeType: INCOME_LABEL[income.kind],
     productName: income.name ?? (income.kind === 'interest' ? 'Úrok z konta' : income.currency),
-    payer: income.name ?? '',
+    payer: null,
     sourceCountry: income.issuerCountry,
     paidOn: pragueIsoDate(income.bookedAt),
     grossAmount: income.grossAmount,

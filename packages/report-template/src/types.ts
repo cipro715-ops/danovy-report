@@ -1,4 +1,13 @@
-import type { Decimal, ProductGroup } from '@danovy-report/core';
+import type { Decimal } from '@danovy-report/core';
+
+/**
+ * Rows in the summary and the lot table.
+ * Shares, ETFs, funds and bonds are separate. The core still calculates
+ * one securities value test for all four.
+ */
+export const REPORT_PRODUCT_GROUPS = ['crypto', 'stock', 'etf', 'fund', 'bond', 'other'] as const;
+
+export type ReportProductGroup = (typeof REPORT_PRODUCT_GROUPS)[number];
 
 /**
  * Prepared view of one tax report.
@@ -19,7 +28,7 @@ export interface TaxReport {
   /** Issue date, `YYYY-MM-DD`. */
   readonly issuedOn: string;
   /** Product groups the report actually contains (shown in the header). */
-  readonly includedProductGroups: readonly ProductGroup[];
+  readonly includedProductGroups: readonly ReportProductGroup[];
   readonly summaries: readonly ProductGroupSummary[];
   readonly lots: readonly RealizedLotRow[];
   readonly securities: readonly SecuritiesOperationRow[];
@@ -34,7 +43,7 @@ export interface TaxReport {
 }
 
 export interface ProductGroupSummary {
-  readonly productGroup: ProductGroup;
+  readonly productGroup: ReportProductGroup;
   /** Number of realized trades. FIFO lots of one trade stay separate in `lots`. */
   readonly tradeCount: number;
   readonly incomeCzk: Decimal;
@@ -48,7 +57,7 @@ export interface ProductGroupSummary {
 /** One FIFO lot. Securities-only amounts are `null` when the product has none. */
 export interface RealizedLotRow {
   readonly id: string;
-  readonly productGroup: ProductGroup;
+  readonly productGroup: ReportProductGroup;
   readonly productName: string;
   readonly isinOrId: string | null;
   readonly lotLabel: string;
@@ -98,7 +107,8 @@ export interface IncomeRow {
   readonly id: string;
   readonly incomeType: string;
   readonly productName: string;
-  readonly payer: string;
+  /** `null` when the export has no payer. The template shows N/A. */
+  readonly payer: string | null;
   readonly sourceCountry: string | null;
   readonly paidOn: string | null;
   readonly grossAmount: Decimal | null;
@@ -224,7 +234,7 @@ export interface ReportTexts {
   readonly periodLabel: string;
   readonly issuedLabel: string;
   readonly includedGroupsLabel: string;
-  readonly productGroupLabels: Readonly<Record<ProductGroup, string>>;
+  readonly productGroupLabels: Readonly<Record<ReportProductGroup, string>>;
   readonly yes: string;
   readonly no: string;
   readonly notApplicable: string;

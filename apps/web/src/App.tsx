@@ -187,6 +187,9 @@ function contextLabel(load: LoadState, report: TaxReport | null): string {
   if (load.status === 'ready' && report !== null) {
     return `${report.clientName} · Rok ${report.taxYear}`;
   }
+  if (load.status === 'ready') {
+    return `Rok ${load.year}`;
+  }
   if (load.status === 'sample') {
     return `${sampleReport.clientName} · Rok ${sampleReport.taxYear}`;
   }

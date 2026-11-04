@@ -53,20 +53,20 @@ describe('importPlusoCsv', () => {
     expect(firstBuy?.side).toBe('buy');
     expect(firstBuy?.asset).toBe('BTC');
     expect(firstBuy?.quantity.equals(decimal('0.00008087'))).toBe(true);
-    expect(firstBuy?.czkAmount.equals(decimal('100'))).toBe(true);
+    expect(firstBuy?.czkAmount?.equals(decimal('100'))).toBe(true);
     expect(firstBuy?.fee.isZero()).toBe(true);
-    expect(firstBuy?.unitPriceCzk.equals(decimal('100').div('0.00008087'))).toBe(true);
+    expect(firstBuy?.unitPriceCzk?.equals(decimal('100').div('0.00008087'))).toBe(true);
     expect(firstBuy?.taxYear).toBe(2024);
 
-    expect(first.trades[1]?.czkAmount.equals(decimal('98.40'))).toBe(true);
+    expect(first.trades[1]?.czkAmount?.equals(decimal('98.40'))).toBe(true);
     expect(first.trades[1]?.quantity.equals(decimal('0.00006194'))).toBe(true);
     expect(first.trades[2]?.side).toBe('sell');
     expect(first.trades[2]?.quantity.equals(decimal('0.00006933'))).toBe(true);
-    expect(first.trades[2]?.czkAmount.equals(decimal('100'))).toBe(true);
+    expect(first.trades[2]?.czkAmount?.equals(decimal('100'))).toBe(true);
     expect(first.trades[3]?.quantity.equals(decimal('0.00243660'))).toBe(true);
-    expect(first.trades[3]?.czkAmount.equals(decimal('5000'))).toBe(true);
+    expect(first.trades[3]?.czkAmount?.equals(decimal('5000'))).toBe(true);
     expect(first.trades[4]?.quantity.equals(decimal('0.00251008'))).toBe(true);
-    expect(first.trades[4]?.czkAmount.equals(decimal('5149.53'))).toBe(true);
+    expect(first.trades[4]?.czkAmount?.equals(decimal('5149.53'))).toBe(true);
 
     expect(first.movements).toHaveLength(15);
     expect(first.movements.filter((movement) => movement.kind === 'deposit')).toHaveLength(7);

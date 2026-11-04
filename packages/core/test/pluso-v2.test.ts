@@ -134,14 +134,28 @@ describe('Pluso export v2', () => {
     expect(imported.warnings.map((warning) => warning.sourceOperationId)).toEqual(['broker-5650']);
     expect(imported.warnings[0]?.code).toBe('fx-rate-missing');
 
-    const thrown = catchError(() =>
-      importPlusoCsv(csv, {
-        fxRates: GFR_UNIFIED_RATES.filter(
-          (entry) => entry.year !== 2025 || entry.currency !== 'USD',
-        ),
-      }),
+    const withoutUsd2025 = importPlusoCsv(csv, {
+      fxRates: GFR_UNIFIED_RATES.filter((entry) => entry.year !== 2025 || entry.currency !== 'USD'),
+    });
+    expect(
+      withoutUsd2025.warnings.some(
+        (warning) => warning.currency === 'USD' && warning.year === 2025,
+      ),
+    ).toBe(true);
+    expect(withoutUsd2025.trades.some((trade) => trade.fxStatus === 'missing')).toBe(true);
+    const missingYear = catchError(() =>
+      buildYearReport(withoutUsd2025, 2025, [
+        cryptoRules(2025),
+        { ...cryptoRules(2025), productGroup: 'securities' },
+      ]),
     );
-    expect(thrown).toBeInstanceOf(MissingFxRateError);
+    expect(missingYear).toBeInstanceOf(MissingFxRateError);
+    expect(() =>
+      buildYearReport(withoutUsd2025, 2024, [
+        { ...cryptoRules(2024), effectiveFromYear: 2024 },
+        { ...cryptoRules(2024), productGroup: 'securities', effectiveFromYear: 2024 },
+      ]),
+    ).not.toThrow();
   });
 });
 
@@ -260,6 +274,36 @@ describe('2025 lots from the v2 fixture', () => {
         czkProceeds.plus(decimal('30106.44')).plus(decimal('32727.24')).plus(decimal('64707.84')),
       ),
     ).toBe(true);
+    const appleSix = securities?.lots.find(
+      (lot) => lot.asset === 'AAPL' && lot.quantity.equals(decimal('6')),
+    );
+    const iwdaTwenty = securities?.lots.find(
+      (lot) => lot.asset === 'IWDA' && lot.quantity.equals(decimal('20')),
+    );
+    expect(appleSix?.costBasisCzk.equals(decimal('22494.67'))).toBe(true);
+    expect(appleSix?.gainLossCzk.equals(decimal('7611.77'))).toBe(true);
+    expect(iwdaTwenty?.costBasisCzk.equals(decimal('34380.54'))).toBe(true);
+    expect(iwdaTwenty?.gainLossCzk.equals(decimal('17385.73'))).toBe(true);
+    expect(securities?.totals.gainLossCzk.equals(decimal('37171.96'))).toBe(true);
+    expect(securities?.lots.every((lot) => lot.subtype !== null)).toBe(true);
+
+    const microsoft = year.incomes.filter((income) => income.name === 'Microsoft Corp.');
+    const msftGross = microsoft.reduce(
+      (total, income) => total.plus(income.grossAmountCzk ?? decimal('0')),
+      decimal('0'),
+    );
+    const msftTax = microsoft.reduce(
+      (total, income) => total.plus(income.withholdingTaxCzk ?? decimal('0')),
+      decimal('0'),
+    );
+    const msftNet = microsoft.reduce(
+      (total, income) => total.plus(income.netAmountCzk ?? decimal('0')),
+      decimal('0'),
+    );
+    expect(msftGross.equals(decimal('145.02'))).toBe(true);
+    expect(msftTax.equals(decimal('21.84'))).toBe(true);
+    expect(msftNet.equals(decimal('123.18'))).toBe(true);
+
     expect(securities?.valueTest.exempt).toBe(false);
     if (!securities || !crypto) throw new Error('missing group');
     expect(securities.valueTest.grossProceedsCzk.equals(crypto.valueTest.grossProceedsCzk)).toBe(
@@ -340,14 +384,12 @@ describe('tax year selection', () => {
     expect(latest).toBe(2026);
 
     const year2025 = report(2025);
-    const year2026 = report(2026);
     expect(year2025.lots.some((lot) => lot.saleOperationId === 'coinmate-5637')).toBe(false);
     expect(year2025.incomes.some((income) => income.taxYear === 2026)).toBe(false);
     expect(year2025.movements.some((movement) => movement.sourceOperationId === 'bank-5624')).toBe(
       true,
     );
-    expect(year2026.lots.map((lot) => lot.saleOperationId)).toEqual(['coinmate-5637']);
-    expect(year2026.lots[0]?.proceedsCzk.equals(decimal('22000'))).toBe(true);
+    expect(catchError(() => report(2026))).toBeInstanceOf(MissingFxRateError);
     expect(
       computeFifo(imported.trades).rows.some((row) => row.saleOperationId === 'coinmate-5637'),
     ).toBe(true);
@@ -357,6 +399,240 @@ describe('tax year selection', () => {
     expect(january?.bookedAt).toBe('2025-01-01T00:20:00+01:00');
   });
 });
+
+describe('instrument queues and a missing trade rate', () => {
+  it('keeps two ISINs with the same asset code in separate FIFO queues', () => {
+    const text = v2([
+      row(
+        '1',
+        'dep',
+        '2025-01-01T10:00:00+01:00',
+        'Dotace uživatelského konta',
+        'CZK',
+        '1000',
+        '0',
+        '1000',
+      ),
+      row(
+        '2',
+        'buy-a',
+        '2025-01-02T10:00:00+01:00',
+        'Nákup akcie',
+        'CZK',
+        '-100',
+        '0',
+        '900',
+        'Akcie',
+        'A',
+        'CZ0000000001',
+      ),
+      row(
+        '3',
+        'buy-a',
+        '2025-01-02T10:00:00+01:00',
+        'Nákup akcie',
+        'DUP',
+        '1',
+        '0',
+        '1',
+        'Akcie',
+        'A',
+        'CZ0000000001',
+      ),
+      row(
+        '4',
+        'buy-b',
+        '2025-01-03T10:00:00+01:00',
+        'Nákup akcie',
+        'CZK',
+        '-200',
+        '0',
+        '700',
+        'Akcie',
+        'B',
+        'CZ0000000002',
+      ),
+      row(
+        '5',
+        'buy-b',
+        '2025-01-03T10:00:00+01:00',
+        'Nákup akcie',
+        'DUP',
+        '1',
+        '0',
+        '2',
+        'Akcie',
+        'B',
+        'CZ0000000002',
+      ),
+      row(
+        '6',
+        'sell-b',
+        '2025-02-01T10:00:00+01:00',
+        'Prodej akcie',
+        'DUP',
+        '-1',
+        '0',
+        '1',
+        'Akcie',
+        'B',
+        'CZ0000000002',
+      ),
+      row(
+        '7',
+        'sell-b',
+        '2025-02-01T10:00:00+01:00',
+        'Prodej akcie',
+        'CZK',
+        '250',
+        '0',
+        '950',
+        'Akcie',
+        'B',
+        'CZ0000000002',
+      ),
+    ]);
+    const fifo = computeFifo(importPlusoCsv(text).trades);
+    expect(fifo.rows.map((lot) => lot.lotOperationId)).toEqual(['buy-b']);
+    expect(fifo.openLots.map((lot) => lot.sourceOperationId)).toEqual(['buy-a']);
+  });
+
+  it('imports a 2026 USD trade without a rate and still calculates 2025', () => {
+    const text = v2([
+      row(
+        '1',
+        'dep',
+        '2025-01-01T10:00:00+01:00',
+        'Dotace uživatelského konta',
+        'CZK',
+        '100',
+        '0',
+        '100',
+      ),
+      row(
+        '2',
+        'buy',
+        '2025-02-01T10:00:00+01:00',
+        'Nákup kryptoměny',
+        'CZK',
+        '-40',
+        '0',
+        '60',
+        'Krypto',
+        'Bitcoin',
+      ),
+      row(
+        '3',
+        'buy',
+        '2025-02-01T10:00:00+01:00',
+        'Nákup kryptoměny',
+        'BTC',
+        '1',
+        '0',
+        '1',
+        'Krypto',
+        'Bitcoin',
+      ),
+      row(
+        '4',
+        'sell',
+        '2025-03-01T10:00:00+01:00',
+        'Prodej kryptoměny',
+        'BTC',
+        '-1',
+        '0',
+        '0',
+        'Krypto',
+        'Bitcoin',
+      ),
+      row(
+        '5',
+        'sell',
+        '2025-03-01T10:00:00+01:00',
+        'Prodej kryptoměny',
+        'CZK',
+        '50',
+        '0',
+        '110',
+        'Krypto',
+        'Bitcoin',
+      ),
+      row(
+        '6',
+        'usd',
+        '2026-01-15T10:00:00+01:00',
+        'Nákup akcie',
+        'USD',
+        '-10',
+        '0',
+        '-10',
+        'Akcie',
+        'Later',
+        'US0000000001',
+      ),
+      row(
+        '7',
+        'usd',
+        '2026-01-15T10:00:00+01:00',
+        'Nákup akcie',
+        'LATER',
+        '1',
+        '0',
+        '1',
+        'Akcie',
+        'Later',
+        'US0000000001',
+      ),
+    ]);
+    const parsed = importPlusoCsv(text);
+    expect(parsed.warnings.map((warning) => warning.sourceOperationId)).toEqual(['usd']);
+    expect(parsed.trades.find((trade) => trade.sourceOperationId === 'usd')?.czkAmount).toBeNull();
+    const year = buildYearReport(parsed, 2025, cryptoRules(2025, '0'));
+    expect(year.lots[0]?.proceedsCzk.equals(decimal('50'))).toBe(true);
+    expect(
+      catchError(() =>
+        buildYearReport(parsed, 2026, { ...cryptoRules(2026), productGroup: 'securities' }),
+      ),
+    ).toBeInstanceOf(MissingFxRateError);
+  });
+});
+
+function v2(lines: readonly string[]): string {
+  return [PLUSO_EXPORT_V2.header.join(','), ...lines].join('\n');
+}
+
+function row(
+  id: string,
+  operationId: string,
+  bookedAt: string,
+  type: string,
+  currency: string,
+  amount: string,
+  fee: string,
+  balance: string,
+  group = '',
+  name = '',
+  isin = '',
+): string {
+  return [
+    id,
+    operationId,
+    bookedAt,
+    type,
+    currency,
+    amount,
+    fee,
+    balance,
+    group,
+    name,
+    isin,
+    '',
+    '',
+    '',
+    '',
+    '',
+  ].join(',');
+}
 
 function yearLots(year: YearReport) {
   const lots = year.groups

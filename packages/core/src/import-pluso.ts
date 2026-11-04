@@ -18,7 +18,6 @@ import {
 } from './formats.js';
 import {
   assertFxRates,
-  convertToCzk,
   findUnifiedRate,
   GFR_UNIFIED_RATES,
   type UnifiedExchangeRate,
@@ -598,20 +597,20 @@ function mergeSecurities(
   }
 
   const completion = completionOf(sourceOperationId, group);
-  const capitalCzk = priced(
-    capitalQuote,
-    cashLeg.currency,
-    completion.taxYear,
-    rates,
-    sourceOperationId,
-  );
+  const capitalCzk = tryPrice(capitalQuote, cashLeg.currency, completion.taxYear, rates);
   const accruedCzk =
-    accrued === null
-      ? null
-      : priced(accrued, cashLeg.currency, completion.taxYear, rates, sourceOperationId);
-  noteRate(warnings, capitalCzk.rate, cashLeg);
-  if (accruedCzk?.rate && accruedCzk.rate !== capitalCzk.rate) {
-    noteRate(warnings, accruedCzk.rate, cashLeg);
+    accrued === null ? null : tryPrice(accrued, cashLeg.currency, completion.taxYear, rates);
+  if (capitalCzk.czk === null) {
+    warnings.push({
+      code: 'fx-rate-missing',
+      currency: cashLeg.currency,
+      year: completion.taxYear,
+      rowNumber: cashLeg.rowNumber,
+      sourceOperationId,
+      message: `No jednotný kurz is configured for ${cashLeg.currency} in ${completion.taxYear}. The trade stays in ${cashLeg.currency} and is not converted.`,
+    });
+  } else {
+    noteRate(warnings, capitalCzk.rate, cashLeg);
   }
 
   const fees = legFees(cashLeg, assetLeg);
@@ -633,7 +632,7 @@ function mergeSecurities(
     fee: primary.fee,
     feeCurrency: primary.feeCurrency,
     fees,
-    unitPriceCzk: capitalCzk.czk.div(quantity),
+    unitPriceCzk: capitalCzk.czk === null ? null : capitalCzk.czk.div(quantity),
     bookedAt: completion.bookedAt,
     taxYear: completion.taxYear,
     productGroup: 'securities',
@@ -647,10 +646,10 @@ function mergeSecurities(
     issuerCountry: security.issuerCountry,
     settlementDate: security.settlementDate,
     accruedInterest: accrued,
-    accruedInterestCzk: accruedCzk?.czk ?? null,
+    accruedInterestCzk: accrued === null ? null : (accruedCzk?.czk ?? null),
     feeCzk: convertedFee.feeCzk,
     feeCzkComplete: convertedFee.complete,
-    fxStatus: capitalCzk.rate ? capitalCzk.rate.status : 'native',
+    fxStatus: fxStatusOf(cashLeg.currency, capitalCzk.rate),
     fxSource: capitalCzk.rate?.source ?? null,
     fxRate: capitalCzk.rate?.czkPerUnit ?? null,
     sequence,
@@ -823,21 +822,6 @@ function isMovementKind(kind: SourceKind): kind is MovementKind {
     kind === 'p2p-out' ||
     kind === 'fx'
   );
-}
-
-interface Priced {
-  readonly czk: Decimal;
-  readonly rate: UnifiedExchangeRate | null;
-}
-
-function priced(
-  amount: Decimal,
-  currency: string,
-  year: number,
-  rates: readonly UnifiedExchangeRate[],
-  sourceOperationId: string,
-): Priced {
-  return convertToCzk(amount, currency, year, rates, sourceOperationId);
 }
 
 function tryPrice(

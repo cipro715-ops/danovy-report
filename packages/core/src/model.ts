@@ -23,7 +23,11 @@ export interface Trade {
    * Capital amount in CZK used by FIFO. For CZK crypto this is the cash leg.
    * For a bond it excludes AÚV. Foreign quote amounts use the year's jednotný kurz.
    */
-  readonly czkAmount: Decimal;
+  /**
+   * Capital amount in CZK used by FIFO. `null` when the year's jednotný kurz
+   * is not configured. For a bond this excludes AÚV.
+   */
+  readonly czkAmount: Decimal | null;
   /**
    * Informational fee, absolute value. Under the default `included-in-price`
    * treatment this is not added to the cost or deducted from the proceeds.
@@ -32,8 +36,8 @@ export interface Trade {
   readonly fee: Decimal;
   readonly feeCurrency: string;
   readonly fees: readonly TradeFee[];
-  /** CZK per 1 unit of `asset`, from the capital CZK amount (`czkAmount / quantity`). */
-  readonly unitPriceCzk: Decimal;
+  /** CZK per 1 unit of `asset`. `null` when `czkAmount` is null. */
+  readonly unitPriceCzk: Decimal | null;
   /** Completion time: the later leg, as an ISO 8601 timestamp with offset. */
   readonly bookedAt: string;
   /** Calendar year of `bookedAt` in Europe/Prague. */
@@ -65,7 +69,7 @@ export interface Trade {
    */
   readonly feeCzk: Decimal;
   readonly feeCzkComplete: boolean;
-  readonly fxStatus: 'native' | 'verified' | 'placeholder';
+  readonly fxStatus: 'native' | 'verified' | 'placeholder' | 'missing';
   readonly fxSource: string | null;
   /** CZK per 1 unit of `quoteCurrency`. `null` when the quote currency is CZK. */
   readonly fxRate: Decimal | null;

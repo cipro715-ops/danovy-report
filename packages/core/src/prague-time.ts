@@ -33,8 +33,8 @@ const pragueFormatter = new Intl.DateTimeFormat('en-US', {
 
 /**
  * How long an asset was held, in Europe/Prague civil time.
- * `exceedsWholeYears` is false when the period is an exact number of calendar years
- * (the anniversary instant itself). The time test requires a strictly longer holding.
+ * `exceedsWholeYears` is false on the anniversary calendar day itself, at any hour.
+ * The time test requires a later calendar day. 29 February is clamped to 28 February.
  */
 export interface HoldingPeriod {
   readonly years: number;
@@ -126,8 +126,9 @@ export function holdingPeriodOf(startIso: string, endIso: string): HoldingPeriod
 }
 
 /**
- * True when the holding is strictly longer than `years` whole calendar years.
- * An exact anniversary (including a 29 February clamped to 28 February) is not longer.
+ * True when the holding is strictly longer than `years` whole calendar years
+ * in Europe/Prague. The anniversary calendar day is not enough, at any hour.
+ * The next calendar day is. 29 February lands on 28 February in a non-leap year.
  */
 export function holdingExceedsYears(period: HoldingPeriod, years: number): boolean {
   if (period.years > years) {
@@ -140,20 +141,21 @@ export function holdingExceedsYears(period: HoldingPeriod, years: number): boole
 }
 
 function holdingPeriodBetween(start: CivilTime, end: CivilTime): HoldingPeriod {
-  if (compareCivil(end, start) < 0) {
+  const startDate = atMidnight(start);
+  const endDate = atMidnight(end);
+  if (compareCivil(endDate, startDate) < 0) {
     return ZERO_PERIOD;
   }
 
-  const years = countSteps(start, end, addYears);
-  const afterYears = addYears(start, years);
-  const months = countSteps(afterYears, end, addMonths);
+  const years = countSteps(startDate, endDate, addYears);
+  const afterYears = addYears(startDate, years);
+  const months = countSteps(afterYears, endDate, addMonths);
   const afterMonths = addMonths(afterYears, months);
-  const days = countSteps(afterMonths, end, addDays);
-  const afterDays = addDays(afterMonths, days);
+  const days = countSteps(afterMonths, endDate, addDays);
 
-  let remainder = clockMilliseconds(end) - clockMilliseconds(afterDays);
-  // The day count is in whole clock-aligned days. A later calendar day with an
-  // earlier clock time still has a positive remainder of less than 24 hours.
+  // Clock time is informational. It does not move the calendar-day count, so a
+  // later hour on the anniversary day does not make the holding longer.
+  let remainder = clockMilliseconds(end) - clockMilliseconds(start);
   if (remainder < 0) {
     remainder += 24 * 60 * 60 * 1000;
   }
@@ -164,13 +166,7 @@ function holdingPeriodBetween(start: CivilTime, end: CivilTime): HoldingPeriod {
   remainder -= minutes * 60_000;
   const seconds = Math.floor(remainder / 1000);
   const milliseconds = remainder - seconds * 1000;
-  const exceedsWholeYears =
-    months !== 0 ||
-    days !== 0 ||
-    hours !== 0 ||
-    minutes !== 0 ||
-    seconds !== 0 ||
-    milliseconds !== 0;
+  const exceedsWholeYears = months !== 0 || days !== 0;
 
   return {
     years,
@@ -182,6 +178,10 @@ function holdingPeriodBetween(start: CivilTime, end: CivilTime): HoldingPeriod {
     milliseconds,
     exceedsWholeYears,
   };
+}
+
+function atMidnight(time: CivilTime): CivilTime {
+  return { ...time, hour: 0, minute: 0, second: 0, millisecond: 0 };
 }
 
 function civilTimeInPrague(instant: Date): CivilTime {
