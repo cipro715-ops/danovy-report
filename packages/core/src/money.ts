@@ -15,6 +15,14 @@ export function decimal(value: string): Decimal {
 }
 
 /**
+ * Haléře for a reported CZK amount.
+ * Intermediate FIFO steps stay at full precision; only the figure that is shown is rounded.
+ */
+export function roundCzk(value: Decimal): Decimal {
+  return value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+}
+
+/**
  * `null` means the field does not apply to this product.
  * A `Decimal` — including zero — is a real amount and must stay distinguishable from `null`.
  */

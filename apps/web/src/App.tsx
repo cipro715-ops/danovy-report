@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { importPlusoCsv } from '@danovy-report/core';
+import { availableTaxYears, importPlusoCsv } from '@danovy-report/core';
 import type { ImportResult } from '@danovy-report/core';
 import {
   TaxReportView,
   TemplateScreen,
   describeCoreError,
   isProvisionalTaxYear,
+  MVP_RULES_FROM_YEAR,
   pragueIsoDate,
   sampleReport,
   taxReportForYear,
@@ -215,6 +216,21 @@ function reportOrNull(
   }
 }
 
+/**
+ * Years the existing selector offers.
+ * `availableTaxYears` keeps 2025 and later (the configured rules). A file that
+ * only has earlier years still lists those years, and the option keeps the
+ * "pravidla nenastavena" label. The latest year is the default. Changing the
+ * selection calls `taxReportForYear` again on the same import.
+ */
+function yearsForSelector(imported: ImportResult): readonly number[] {
+  const supported = availableTaxYears(imported, MVP_RULES_FROM_YEAR);
+  if (supported.length > 0) {
+    return supported;
+  }
+  return taxYearsInImport(imported);
+}
+
 async function readCsv(file: File, setLoad: (state: LoadState) => void): Promise<void> {
   let csv: string;
   try {
@@ -230,7 +246,7 @@ async function readCsv(file: File, setLoad: (state: LoadState) => void): Promise
 
   try {
     const imported = importPlusoCsv(csv);
-    const years = taxYearsInImport(imported);
+    const years = yearsForSelector(imported);
     const year = years[years.length - 1];
     if (year === undefined) {
       setLoad({

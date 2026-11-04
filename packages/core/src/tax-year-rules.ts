@@ -2,6 +2,13 @@ import type { Decimal } from './money.js';
 import type { ProductGroup } from './transaction.js';
 
 /**
+ * Owner-confirmed defaults. Callers pass them in through `TaxYearRules`.
+ * The calculation reads the rules object and does not read these constants.
+ */
+export const DEFAULT_TIME_TEST_YEARS = 3;
+export const DEFAULT_VALUE_TEST_LIMIT_CZK = '100000';
+
+/**
  * Thresholds for one tax year and one product group.
  *
  * The time test, the value-test limit, and the year the rules take effect are

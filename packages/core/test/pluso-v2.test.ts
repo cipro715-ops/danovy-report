@@ -2,14 +2,21 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   BalanceMismatchError,
+  DEFAULT_FEE_TREATMENT_BY_GROUP,
+  DEFAULT_TIME_TEST_YEARS,
+  DEFAULT_VALUE_TEST_LIMIT_CZK,
   GFR_UNIFIED_RATES,
   MissingFxRateError,
   PLUSO_EXPORT_V2,
   UnknownFormatError,
+  availableTaxYears,
+  buildYearReport,
+  computeFifo,
   decimal,
   importPlusoCsv,
+  type YearReport,
 } from '../src/index.js';
-import { catchError } from './helpers.js';
+import { catchError, cryptoRules } from './helpers.js';
 
 const csv = readFileSync(
   new URL('./fixtures/pluso-export-test-vsechny-skupiny.csv', import.meta.url),
@@ -17,6 +24,13 @@ const csv = readFileSync(
 );
 
 const imported = importPlusoCsv(csv);
+
+function report(year = 2025, cryptoLimit = '100000', securitiesLimit = '100000'): YearReport {
+  return buildYearReport(imported, year, [
+    { ...cryptoRules(year, cryptoLimit), productGroup: 'crypto' },
+    { ...cryptoRules(year, securitiesLimit), productGroup: 'securities' },
+  ]);
+}
 
 describe('Pluso export v2', () => {
   it('is a proposal format beside v1 and rejects an unknown header with the extra columns', () => {
@@ -77,6 +91,8 @@ describe('Pluso export v2', () => {
   });
 
   it('keeps broker fees inside the price and leaves only the P2P fee non-zero', () => {
+    expect(DEFAULT_FEE_TREATMENT_BY_GROUP.crypto).toBe('included-in-price');
+    expect(DEFAULT_FEE_TREATMENT_BY_GROUP.securities).toBe('included-in-price');
     expect(imported.trades.every((trade) => trade.fee.isZero())).toBe(true);
     expect(
       imported.movements
@@ -128,3 +144,256 @@ describe('Pluso export v2', () => {
     expect(thrown).toBeInstanceOf(MissingFxRateError);
   });
 });
+
+describe('2025 lots from the v2 fixture', () => {
+  const year = report();
+  const crypto = year.groups.find((group) => group.productGroup === 'crypto');
+  const securities = year.groups.find((group) => group.productGroup === 'securities');
+
+  it('matches the README sales, the time test, and the crypto totals', () => {
+    expect(DEFAULT_TIME_TEST_YEARS).toBe(3);
+    expect(DEFAULT_VALUE_TEST_LIMIT_CZK).toBe('100000');
+    expect(crypto?.valueTest.limitCzk.equals(decimal('100000'))).toBe(true);
+    expect(securities?.valueTest.limitCzk.equals(decimal('100000'))).toBe(true);
+
+    const sales = yearLots(year);
+    expect(sales.map((sale) => sale.operationId)).toEqual([
+      'coinmate-5403',
+      'broker-5416',
+      'coinmate-5429',
+      'broker-5455',
+      'broker-5494',
+      'coinmate-5481',
+      'coinmate-5507',
+      'coinmate-5520',
+      'broker-5533',
+      'broker-5585',
+      'broker-5559',
+    ]);
+
+    expect(sales.map((sale) => sale.lots.map((lot) => lot.acquiredOn))).toEqual([
+      ['2021-11-20'],
+      ['2022-05-06'],
+      ['2021-03-11', '2022-04-20'],
+      ['2022-09-01'],
+      ['2022-11-03'],
+      ['2022-06-30'],
+      ['2022-06-30'],
+      ['2022-04-20', '2023-04-12'],
+      ['2022-06-15', '2023-05-10'],
+      ['2022-11-03'],
+      ['2022-05-06', '2024-09-03'],
+    ]);
+    expect(sales.map((sale) => sale.lots.map((lot) => lot.quantity))).toEqual([
+      ['0.2'],
+      ['6'],
+      ['0.04', '0.01'],
+      ['5000'],
+      ['1'],
+      ['0.2'],
+      ['0.1'],
+      ['0.03', '0.01'],
+      ['20', '5'],
+      ['2'],
+      ['4', '2'],
+    ]);
+    expect(sales.map((sale) => sale.lots.map((lot) => lot.timeTestExempt))).toEqual([
+      [true],
+      [false],
+      [true, false],
+      [false],
+      [false],
+      [false],
+      [true],
+      [true, false],
+      [true, false],
+      [false],
+      [true, false],
+    ]);
+
+    expect(crypto?.totals.proceedsCzk.equals(decimal('234200'))).toBe(true);
+    expect(crypto?.totals.gainLossCzk.equals(decimal('109200'))).toBe(true);
+    expect(crypto?.valueTest.exempt).toBe(false);
+    expect(year.lots.every((lot) => lot.productGroup === 'crypto')).toBe(true);
+    expect(year.valueTest.grossProceedsCzk.equals(decimal('234200'))).toBe(true);
+  });
+
+  it('keeps AÚV out of the CZK securities gain and reports the QA figures', () => {
+    const byId = new Map(salesOf(securities).map((sale) => [sale.operationId, sale]));
+    expect(byId.get('broker-5455')?.gain.equals(decimal('850'))).toBe(true);
+    expect(byId.get('broker-5494')?.gain.equals(decimal('30'))).toBe(true);
+    expect(byId.get('broker-5494')?.proceeds.equals(decimal('10090'))).toBe(true);
+    expect(byId.get('broker-5585')?.gain.equals(decimal('-120'))).toBe(true);
+    expect(byId.get('broker-5585')?.proceeds.equals(decimal('20000'))).toBe(true);
+
+    const czkSales = salesOf(securities).filter((sale) => sale.quoteCurrency === 'CZK');
+    const czkProceeds = czkSales.reduce((total, sale) => total.plus(sale.proceeds), decimal('0'));
+    expect(czkProceeds.equals(decimal('37190'))).toBe(true);
+
+    const auv = year.accruedInterest.find((entry) => entry.sourceOperationId === 'broker-5494');
+    expect(auv?.includedInGain).toBe(false);
+    expect(auv?.confirmation).toBe('pending-tax-advisor');
+    expect(auv?.amount.equals(decimal('445.97'))).toBe(true);
+    expect(auv?.amountCzk.equals(decimal('445.97'))).toBe(true);
+
+    const apple = quoteGain(securities, 'AAPL');
+    const iwda = quoteGain(securities, 'IWDA');
+    expect(apple.equals(decimal('834.90'))).toBe(true);
+    expect(iwda.equals(decimal('847.50'))).toBe(true);
+
+    const usd2025 = GFR_UNIFIED_RATES.find(
+      (entry) => entry.currency === 'USD' && entry.year === 2025,
+    );
+    const eur2025 = GFR_UNIFIED_RATES.find(
+      (entry) => entry.currency === 'EUR' && entry.year === 2025,
+    );
+    expect(
+      byId
+        .get('broker-5416')
+        ?.proceeds.equals(decimal('1378.50').times(usd2025?.czkPerUnit ?? '0')),
+    ).toBe(true);
+    expect(
+      byId.get('broker-5533')?.proceeds.equals(decimal('2624').times(eur2025?.czkPerUnit ?? '0')),
+    ).toBe(true);
+    expect(
+      securities?.valueTest.grossProceedsCzk.equals(
+        czkProceeds.plus(decimal('30106.44')).plus(decimal('32727.24')).plus(decimal('64707.84')),
+      ),
+    ).toBe(true);
+    expect(securities?.valueTest.exempt).toBe(false);
+    if (!securities || !crypto) throw new Error('missing group');
+    expect(securities.valueTest.grossProceedsCzk.equals(crypto.valueTest.grossProceedsCzk)).toBe(
+      false,
+    );
+  });
+
+  it('uses each group limit on its own and rounds only the reported CZK', () => {
+    const raised = report(2025, '100000', '10000000');
+    expect(raised.groups.find((group) => group.productGroup === 'crypto')?.valueTest.exempt).toBe(
+      false,
+    );
+    expect(
+      raised.groups.find((group) => group.productGroup === 'securities')?.valueTest.exempt,
+    ).toBe(true);
+
+    const split = buildYearReport(
+      importPlusoCsv(
+        [
+          PLUSO_EXPORT_V2.header.join(','),
+          '1,dep,2025-01-01T00:00:00+01:00,Dotace uživatelského konta,CZK,100,0,100,,,,,,,,',
+          '2,buy,2025-01-02T00:00:00+01:00,Nákup kryptoměny,CZK,-100,0,0,Krypto,Bitcoin,,,,,,',
+          '3,buy,2025-01-02T00:00:00+01:00,Nákup kryptoměny,BTC,3,0,3,Krypto,Bitcoin,,,,,,',
+          '4,sell,2025-02-01T00:00:00+01:00,Prodej kryptoměny,BTC,-1,0,2,Krypto,Bitcoin,,,,,,',
+          '5,sell,2025-02-01T00:00:00+01:00,Prodej kryptoměny,CZK,10,0,10,Krypto,Bitcoin,,,,,,',
+        ].join('\n'),
+      ),
+      2025,
+      cryptoRules(2025, '0'),
+    );
+    expect(split.lots[0]?.costBasisCzk.equals(decimal('33.33'))).toBe(true);
+    expect(split.lots[0]?.proceedsCzk.equals(decimal('10.00'))).toBe(true);
+    const full = computeFifo(
+      importPlusoCsv(
+        [
+          PLUSO_EXPORT_V2.header.join(','),
+          '1,dep,2025-01-01T00:00:00+01:00,Dotace uživatelského konta,CZK,100,0,100,,,,,,,,',
+          '2,buy,2025-01-02T00:00:00+01:00,Nákup kryptoměny,CZK,-100,0,0,Krypto,Bitcoin,,,,,,',
+          '3,buy,2025-01-02T00:00:00+01:00,Nákup kryptoměny,BTC,3,0,3,Krypto,Bitcoin,,,,,,',
+          '4,sell,2025-02-01T00:00:00+01:00,Prodej kryptoměny,BTC,-1,0,2,Krypto,Bitcoin,,,,,,',
+          '5,sell,2025-02-01T00:00:00+01:00,Prodej kryptoměny,CZK,10,0,10,Krypto,Bitcoin,,,,,,',
+        ].join('\n'),
+      ).trades,
+    );
+    expect(full.rows[0]?.costBasisCzk.equals(decimal('100').div('3'))).toBe(true);
+  });
+
+  it('can ignore a separate securities fee column until a group asks to add it', () => {
+    const text = [
+      PLUSO_EXPORT_V2.header.join(','),
+      '1,dep,2025-01-01T00:00:00+01:00,Dotace uživatelského konta,CZK,1000,0,1000,,,,,,,,',
+      '2,buy,2025-01-02T00:00:00+01:00,Nákup dluhopisu,CZK,-100,-10,890,Dluhopis,Bond,CZ0000000001,100,CZ,2025-01-04,,',
+      '3,buy,2025-01-02T00:00:00+01:00,Nákup dluhopisu,BOND,1,0,1,Dluhopis,Bond,CZ0000000001,100,CZ,2025-01-04,,',
+      '4,sell,2025-06-01T00:00:00+02:00,Prodej dluhopisu,BOND,-1,0,0,Dluhopis,Bond,CZ0000000001,100,CZ,2025-06-03,,',
+      '5,sell,2025-06-01T00:00:00+02:00,Prodej dluhopisu,CZK,150,-5,1035,Dluhopis,Bond,CZ0000000001,100,CZ,2025-06-03,,',
+    ].join('\n');
+    const parsed = importPlusoCsv(text);
+    const rules = { ...cryptoRules(2025, '0'), productGroup: 'securities' as const };
+    const included = buildYearReport(parsed, 2025, rules);
+    expect(included.lots[0]?.costBasisCzk.equals(decimal('100'))).toBe(true);
+    expect(included.lots[0]?.proceedsCzk.equals(decimal('150'))).toBe(true);
+    expect(included.feeTreatment).toBe('included-in-price');
+
+    const adjusted = buildYearReport(parsed, 2025, rules, {
+      feeTreatmentByGroup: { securities: 'add-to-cost-deduct-from-proceeds' },
+    });
+    expect(adjusted.lots[0]?.costBasisCzk.equals(decimal('110'))).toBe(true);
+    expect(adjusted.lots[0]?.proceedsCzk.equals(decimal('145'))).toBe(true);
+    expect(adjusted.feeTreatment).toBe('add-to-cost-deduct-from-proceeds');
+  });
+});
+
+describe('tax year selection', () => {
+  it('lists 2025 and 2026, defaults to the latest, and keeps 2026 out of the 2025 report', () => {
+    expect(availableTaxYears(imported, 2025)).toEqual([2025, 2026]);
+    const years = availableTaxYears(imported, 2025);
+    const latest = years[years.length - 1];
+    expect(latest).toBe(2026);
+
+    const year2025 = report(2025);
+    const year2026 = report(2026);
+    expect(year2025.lots.some((lot) => lot.saleOperationId === 'coinmate-5637')).toBe(false);
+    expect(year2025.incomes.some((income) => income.taxYear === 2026)).toBe(false);
+    expect(year2025.movements.some((movement) => movement.sourceOperationId === 'bank-5624')).toBe(
+      true,
+    );
+    expect(year2026.lots.map((lot) => lot.saleOperationId)).toEqual(['coinmate-5637']);
+    expect(year2026.lots[0]?.proceedsCzk.equals(decimal('22000'))).toBe(true);
+    expect(
+      computeFifo(imported.trades).rows.some((row) => row.saleOperationId === 'coinmate-5637'),
+    ).toBe(true);
+
+    const january = imported.trades.find((trade) => trade.sourceOperationId === 'coinmate-5403');
+    expect(january?.taxYear).toBe(2025);
+    expect(january?.bookedAt).toBe('2025-01-01T00:20:00+01:00');
+  });
+});
+
+function yearLots(year: YearReport) {
+  const lots = year.groups
+    .flatMap((group) => group.lots)
+    .slice()
+    .sort((left, right) => (left.soldAt < right.soldAt ? -1 : left.soldAt > right.soldAt ? 1 : 0));
+  const ids: string[] = [];
+  for (const lot of lots) {
+    if (!ids.includes(lot.saleOperationId)) ids.push(lot.saleOperationId);
+  }
+  return ids.map((operationId) => ({
+    operationId,
+    lots: lots
+      .filter((lot) => lot.saleOperationId === operationId)
+      .map((lot) => ({
+        acquiredOn: lot.acquiredAt.slice(0, 10),
+        quantity: lot.quantity.toString(),
+        timeTestExempt: lot.timeTestExempt,
+      })),
+  }));
+}
+
+function salesOf(group: YearReport['groups'][number] | undefined) {
+  if (!group) throw new Error('missing group');
+  const ids = [...new Set(group.lots.map((lot) => lot.saleOperationId))];
+  return ids.map((operationId) => {
+    const lots = group.lots.filter((lot) => lot.saleOperationId === operationId);
+    const trade = group.trades.find((item) => item.sourceOperationId === operationId);
+    const proceeds = lots.reduce((total, lot) => total.plus(lot.proceedsCzk), decimal('0'));
+    const gain = lots.reduce((total, lot) => total.plus(lot.gainLossCzk), decimal('0'));
+    return { operationId, proceeds, gain, quoteCurrency: trade?.quoteCurrency ?? '' };
+  });
+}
+
+function quoteGain(group: YearReport['groups'][number] | undefined, asset: string) {
+  if (!group) throw new Error('missing group');
+  return group.lots
+    .filter((lot) => lot.asset === asset)
+    .reduce((total, lot) => total.plus(lot.gainLossQuote), decimal('0'));
+}

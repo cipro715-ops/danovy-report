@@ -171,7 +171,7 @@ describe('buildYearReport', () => {
   it('rejects rules that do not apply to the requested crypto year', () => {
     const imported = saleOf('10', '20');
     expect(() =>
-      buildYearReport(imported, 2025, { ...cryptoRules(2025), productGroup: 'securities' }),
+      buildYearReport(imported, 2025, { ...cryptoRules(2025), productGroup: 'other' }),
     ).toThrow(InvalidRulesError);
     expect(() => buildYearReport(imported, 2025, { ...cryptoRules(2025), taxYear: 2026 })).toThrow(
       InvalidRulesError,

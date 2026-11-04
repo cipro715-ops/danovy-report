@@ -1,6 +1,7 @@
 import { InsufficientHoldingsError, InvalidTradeError } from './errors.js';
 import {
   acquisitionCost,
+  feeTreatmentForGroup,
   resolveFeeTreatment,
   saleProceeds,
   type CalculationOptions,
@@ -15,15 +16,23 @@ const ZERO = decimal('0');
 /** One slice of a sale matched to a single acquisition lot. */
 export interface FifoLotRow {
   readonly asset: string;
+  readonly productGroup: 'crypto' | 'securities';
+  readonly quoteCurrency: string;
   readonly saleOperationId: string;
   readonly soldAt: string;
   readonly lotOperationId: string;
   readonly acquiredAt: string;
   readonly quantity: Decimal;
+  /** Full precision. The year report rounds reported CZK to haléře. */
   readonly costBasisCzk: Decimal;
   readonly proceedsCzk: Decimal;
   readonly gainLossCzk: Decimal;
+  /** Same allocation in the trade's quote currency, before the jednotný kurz. */
+  readonly costBasisQuote: Decimal;
+  readonly proceedsQuote: Decimal;
+  readonly gainLossQuote: Decimal;
   readonly holdingPeriod: HoldingPeriod;
+  readonly feeTreatment: FeeTreatment;
 }
 
 /** What remains of a buy after every later sale in the history. */
@@ -48,6 +57,7 @@ interface MutableLot {
   readonly sequence: number;
   remainingQty: Decimal;
   remainingCost: Decimal;
+  remainingQuoteCost: Decimal;
 }
 
 interface AssetLots {
@@ -61,13 +71,14 @@ interface AssetLots {
  * the lots still open throws `InsufficientHoldingsError` and does not invent a zero cost.
  */
 export function computeFifo(trades: readonly Trade[], options?: CalculationOptions): FifoResult {
-  const feeTreatment = resolveFeeTreatment(options);
+  const feeTreatment = uniformFeeTreatment(trades, options);
   const sorted = sortTrades(trades);
   const assets = new Map<string, AssetLots>();
   const rows: FifoLotRow[] = [];
 
   for (const trade of sorted) {
     assertTrade(trade);
+    const treatment = feeTreatmentForGroup(trade.productGroup, options);
     if (trade.side === 'buy') {
       const state = assetState(assets, trade.asset);
       state.lots.push({
@@ -76,14 +87,30 @@ export function computeFifo(trades: readonly Trade[], options?: CalculationOptio
         acquiredAt: trade.bookedAt,
         sequence: trade.sequence,
         remainingQty: trade.quantity,
-        remainingCost: acquisitionCost(trade, feeTreatment),
+        remainingCost: acquisitionCost(trade, treatment),
+        remainingQuoteCost: trade.quoteAmount,
       });
       continue;
     }
-    rows.push(...consumeSale(assetState(assets, trade.asset), trade, feeTreatment));
+    rows.push(...consumeSale(assetState(assets, trade.asset), trade, treatment));
   }
 
   return { feeTreatment, rows, openLots: collectOpenLots(assets) };
+}
+
+function uniformFeeTreatment(
+  trades: readonly Trade[],
+  options: CalculationOptions | undefined,
+): FeeTreatment {
+  const first = trades[0];
+  if (!first) {
+    return resolveFeeTreatment(options);
+  }
+  const treatment = feeTreatmentForGroup(first.productGroup, options);
+  const mixed = trades.some(
+    (trade) => feeTreatmentForGroup(trade.productGroup, options) !== treatment,
+  );
+  return mixed ? resolveFeeTreatment(options) : treatment;
 }
 
 function sortTrades(trades: readonly Trade[]): Trade[] {
@@ -136,8 +163,10 @@ function consumeSale(state: AssetLots, trade: Trade, treatment: FeeTreatment): F
   }
 
   const proceedsTotal = saleProceeds(trade, treatment);
+  const quoteTotal = trade.quoteAmount;
   let remainingQty = trade.quantity;
   let remainingProceeds = proceedsTotal;
+  let remainingQuote = quoteTotal;
   const rows: FifoLotRow[] = [];
 
   while (remainingQty.gt(ZERO)) {
@@ -156,13 +185,23 @@ function consumeSale(state: AssetLots, trade: Trade, treatment: FeeTreatment): F
     const closesSale = take.equals(remainingQty);
     const proportionalCost = lot.remainingCost.times(take).div(lot.remainingQty);
     const cost = closesLot ? lot.remainingCost : decimalMin(proportionalCost, lot.remainingCost);
+    const proportionalQuoteCost = lot.remainingQuoteCost.times(take).div(lot.remainingQty);
+    const quoteCost = closesLot
+      ? lot.remainingQuoteCost
+      : decimalMin(proportionalQuoteCost, lot.remainingQuoteCost);
     const proportionalProceeds = proceedsTotal.times(take).div(trade.quantity);
     const proceeds = closesSale
       ? remainingProceeds
       : decimalMin(proportionalProceeds, remainingProceeds);
+    const proportionalQuote = quoteTotal.times(take).div(trade.quantity);
+    const quoteProceeds = closesSale
+      ? remainingQuote
+      : decimalMin(proportionalQuote, remainingQuote);
 
     rows.push({
       asset: trade.asset,
+      productGroup: trade.productGroup,
+      quoteCurrency: trade.quoteCurrency,
       saleOperationId: trade.sourceOperationId,
       soldAt: trade.bookedAt,
       lotOperationId: lot.operationId,
@@ -171,13 +210,19 @@ function consumeSale(state: AssetLots, trade: Trade, treatment: FeeTreatment): F
       costBasisCzk: cost,
       proceedsCzk: proceeds,
       gainLossCzk: proceeds.minus(cost),
+      costBasisQuote: quoteCost,
+      proceedsQuote: quoteProceeds,
+      gainLossQuote: quoteProceeds.minus(quoteCost),
       holdingPeriod: holdingPeriodOf(lot.acquiredAt, trade.bookedAt),
+      feeTreatment: treatment,
     });
 
     lot.remainingQty = lot.remainingQty.minus(take);
     lot.remainingCost = lot.remainingCost.minus(cost);
+    lot.remainingQuoteCost = lot.remainingQuoteCost.minus(quoteCost);
     remainingQty = remainingQty.minus(take);
     remainingProceeds = remainingProceeds.minus(proceeds);
+    remainingQuote = remainingQuote.minus(quoteProceeds);
     if (closesLot) {
       state.cursor += 1;
     }

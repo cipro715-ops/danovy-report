@@ -2,7 +2,7 @@
 
 Interní aplikace Pluso, která z CSV exportu historie účtu klienta sestaví daňový report (PDF) za zvolený daňový rok.
 
-MVP pokrývá jen kryptoměny. Cenné papíry (broker) přijdou později, ale model transakce už nese jejich pole: ISIN, nominál, země emitenta, datum vypořádání, alikvotní úrokový výnos (AÚV) a srážkovou daň. Hodnota `null` znamená „nevztahuje se na tento produkt“ a musí zůstat odlišitelná od nuly.
+Výpočet pokrývá kryptoměny a návrh exportu v2 pro akcie, ETF, fondy a korporátní dluhopisy. Model transakce nese ISIN, nominál, zemi emitenta, datum vypořádání, alikvotní úrokový výnos (AÚV) a srážkovou daň. Hodnota `null` znamená „nevztahuje se na tento produkt“ a musí zůstat odlišitelná od nuly. Tvar v2 Pluso ještě nepotvrdilo.
 
 Délka časového testu v letech, limit hodnotového testu v CZK a rok, od kterého pravidla platí, jsou údaje v konfiguraci `TaxYearRules` (podle daňového roku a produktové skupiny). Ve výpočetní logice se nesmí natvrdo zapsat.
 

@@ -9,6 +9,7 @@ import {
   TradeLegsError,
   UnknownFormatError,
   UnknownTypeError,
+  MissingFxRateError,
   UnsupportedFeeError,
 } from '@danovy-report/core';
 import { formatQuantity } from './format.js';
@@ -51,6 +52,9 @@ export function describeCoreError(error: unknown): string {
     const requested = formatQuantity(error.requested, error.requested.decimalPlaces());
     const available = formatQuantity(error.available, error.available.decimalPlaces());
     return `Prodej ${error.saleOperationId} chce prodat ${requested} ${error.asset}, ale z otevřených nákupů zbývá jen ${available}. Report se nesestavil, aby nevznikla nulová pořizovací cena.`;
+  }
+  if (error instanceof MissingFxRateError) {
+    return `Pro ${error.currency} v roce ${error.year} není nastavený jednotný kurz. Kurz se nedoplňuje.`;
   }
   if (error instanceof UnsupportedFeeError) {
     return `Poplatek obchodu ${error.sourceOperationId} nejde v tomto režimu započítat.`;
