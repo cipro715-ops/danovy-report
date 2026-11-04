@@ -311,6 +311,18 @@ describe('2025 lots from the v2 fixture', () => {
     expect(iwdaFive?.costBasisCzk.equals(decimal('9000.74'))).toBe(true);
     expect(iwdaFive?.gainLossCzk.equals(decimal('3940.83'))).toBe(true);
     expect(securities?.totals.gainLossCzk.equals(decimal('37171.95'))).toBe(true);
+    expect(securities?.valueTest.grossProceedsCzk.equals(decimal('164731.52'))).toBe(true);
+    const heldAtMostThreeYears = securities?.lots.filter((lot) => !lot.timeTestExempt) ?? [];
+    const shortProceeds = heldAtMostThreeYears.reduce(
+      (total, lot) => total.plus(lot.proceedsCzk),
+      decimal('0'),
+    );
+    const shortGain = heldAtMostThreeYears.reduce(
+      (total, lot) => total.plus(lot.gainLossCzk),
+      decimal('0'),
+    );
+    expect(shortProceeds.equals(decimal('91147.09'))).toBe(true);
+    expect(shortGain.equals(decimal('12964.51'))).toBe(true);
     expect(securities?.lots.every((lot) => lot.subtype !== null)).toBe(true);
 
     const microsoft = year.incomes.filter((income) => income.name === 'Microsoft Corp.');
