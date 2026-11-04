@@ -85,7 +85,7 @@ describe('Czech amounts', () => {
 describe('sample report', () => {
   it('splits one crypto disposal into separate FIFO lots and keeps zero distinct from N/A', () => {
     const cryptoLots = sampleReport.lots.filter((lot) => lot.productGroup === 'crypto');
-    const bond = sampleReport.lots.find((lot) => lot.productGroup === 'securities');
+    const bond = sampleReport.lots.find((lot) => lot.productGroup === 'bond');
     const crypto = sampleReport.summaries.find((row) => row.productGroup === 'crypto');
     const other = sampleReport.summaries.find((row) => row.productGroup === 'other');
     if (!bond || !crypto || !other) throw new Error('sample is missing rows');

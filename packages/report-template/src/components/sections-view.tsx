@@ -302,7 +302,9 @@ export function IncomeSection({ report, number }: { report: TaxReport; number: n
             <tr key={row.id}>
               <th scope="row">{row.incomeType}</th>
               <td>{row.productName}</td>
-              <td>{row.payer}</td>
+              <td>
+                <TextValue value={row.payer} na={na} />
+              </td>
               <td>
                 <TextValue value={row.sourceCountry} na={na} />
               </td>

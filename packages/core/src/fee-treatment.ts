@@ -1,17 +1,17 @@
-import { UnsupportedFeeError } from './errors.js';
-import { decimal, type Decimal } from './money.js';
+import { InvalidTradeError, UnsupportedFeeError } from './errors.js';
+import type { Decimal } from './money.js';
 import type { Trade } from './model.js';
 
 /**
  * How the informational trade fee affects the tax figures.
  *
- * Business confirmation: the fee is already included in the exchange rate.
- * The CZK amount and the crypto quantity on the trade already reflect it, so
- * the default treatment does not add the fee to the cost basis and does not
- * deduct it from the proceeds. `fee` stays on the trade so the report can show it.
+ * Owner-confirmed default for every product group: `included-in-price`.
+ * The fee is already inside the cash amount (Částka). The fee column stays
+ * informational and still moves the running balance (`previous + amount + fee`).
  *
- * `add-to-cost-deduct-from-proceeds` is retained and is not the default. It adds
- * the absolute CZK fee to a buy's cost and subtracts it from a sell's proceeds.
+ * `add-to-cost-deduct-from-proceeds` remains available per group. It adds the
+ * absolute CZK fee to a buy's cost and subtracts it from a sell's proceeds.
+ * A fee that could not be converted to CZK is refused in that mode.
  */
 export const FEE_TREATMENTS = ['included-in-price', 'add-to-cost-deduct-from-proceeds'] as const;
 
@@ -19,39 +19,70 @@ export type FeeTreatment = (typeof FEE_TREATMENTS)[number];
 
 export const DEFAULT_FEE_TREATMENT: FeeTreatment = 'included-in-price';
 
-export interface CalculationOptions {
-  readonly feeTreatment?: FeeTreatment;
-}
+/** Both groups use the confirmed included-in-price default. The map stays so a group can diverge later. */
+export const DEFAULT_FEE_TREATMENT_BY_GROUP = {
+  crypto: 'included-in-price',
+  securities: 'included-in-price',
+} as const satisfies Record<'crypto' | 'securities', FeeTreatment>;
 
-const ZERO = decimal('0');
+export interface CalculationOptions {
+  /** Applies to every group that `feeTreatmentByGroup` does not override. */
+  readonly feeTreatment?: FeeTreatment;
+  readonly feeTreatmentByGroup?: Readonly<Partial<Record<'crypto' | 'securities', FeeTreatment>>>;
+}
 
 export function resolveFeeTreatment(options: CalculationOptions | undefined): FeeTreatment {
   return options?.feeTreatment ?? DEFAULT_FEE_TREATMENT;
 }
 
-/** Acquisition cost of one buy, in CZK. */
-export function acquisitionCost(trade: Trade, treatment: FeeTreatment): Decimal {
-  if (treatment === 'included-in-price') {
-    return trade.czkAmount;
+export function feeTreatmentForGroup(
+  group: 'crypto' | 'securities',
+  options: CalculationOptions | undefined,
+): FeeTreatment {
+  const specific = options?.feeTreatmentByGroup?.[group];
+  if (specific) {
+    return specific;
   }
-  return trade.czkAmount.plus(czkFee(trade));
+  if (options?.feeTreatment) {
+    return options.feeTreatment;
+  }
+  return DEFAULT_FEE_TREATMENT_BY_GROUP[group];
 }
 
-/** Gross proceeds of one sale, in CZK. */
-export function saleProceeds(trade: Trade, treatment: FeeTreatment): Decimal {
+/** Acquisition cost of one buy, in CZK. The trade must already have a CZK amount. */
+export function acquisitionCost(trade: Trade, treatment: FeeTreatment): Decimal {
+  const amount = requiredCzk(trade);
   if (treatment === 'included-in-price') {
-    return trade.czkAmount;
+    return amount;
   }
-  return trade.czkAmount.minus(czkFee(trade));
+  return amount.plus(czkFee(trade));
+}
+
+/** Gross proceeds of one sale, in CZK. The trade must already have a CZK amount. */
+export function saleProceeds(trade: Trade, treatment: FeeTreatment): Decimal {
+  const amount = requiredCzk(trade);
+  if (treatment === 'included-in-price') {
+    return amount;
+  }
+  return amount.minus(czkFee(trade));
+}
+
+function requiredCzk(trade: Trade): Decimal {
+  if (trade.czkAmount === null) {
+    throw new InvalidTradeError(
+      `Trade ${trade.sourceOperationId} has no CZK amount because the jednotný kurz is missing.`,
+    );
+  }
+  return trade.czkAmount;
 }
 
 function czkFee(trade: Trade): Decimal {
-  const foreign = trade.fees.find((fee) => fee.currency !== 'CZK');
-  if (foreign) {
+  if (!trade.feeCzkComplete) {
+    const foreign = trade.fees.find((fee) => fee.currency !== 'CZK');
     throw new UnsupportedFeeError(
       trade.sourceOperationId,
-      `Trade ${trade.sourceOperationId} has a fee in ${foreign.currency}. The add-to-cost-deduct-from-proceeds treatment cannot convert it into CZK. The default included-in-price treatment leaves that fee informational.`,
+      `Trade ${trade.sourceOperationId} has a fee in ${foreign?.currency ?? 'another currency'} with no CZK rate. The add-to-cost-deduct-from-proceeds treatment cannot convert it. The default included-in-price treatment leaves that fee informational.`,
     );
   }
-  return trade.fees.find((fee) => fee.currency === 'CZK')?.amount ?? ZERO;
+  return trade.feeCzk;
 }

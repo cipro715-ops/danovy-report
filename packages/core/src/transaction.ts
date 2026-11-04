@@ -4,6 +4,10 @@ export const PRODUCT_GROUPS = ['crypto', 'securities', 'other'] as const;
 
 export type ProductGroup = (typeof PRODUCT_GROUPS)[number];
 
+export const SECURITIES_SUBTYPES = ['stock', 'etf', 'fund', 'bond'] as const;
+
+export type SecuritiesSubtype = (typeof SECURITIES_SUBTYPES)[number];
+
 /**
  * One leg of the account history, for every product group.
  *
@@ -33,6 +37,10 @@ export interface Transaction {
   /** Balance after this row (CSV column "Zůstatek"). */
   readonly balance: Decimal;
   readonly productGroup: ProductGroup;
+  /** Instrument name from the export. `null` when the row has none. */
+  readonly name: string | null;
+  /** Share, ETF, fund, or bond. `null` outside securities. */
+  readonly subtype: SecuritiesSubtype | null;
   /** ISIN. `null` when the product has none. */
   readonly isin: string | null;
   /** Nominal value. `null` means not applicable, which is distinct from zero. */
@@ -58,6 +66,8 @@ export interface TransactionDraft {
   readonly fee: string;
   readonly balance: string;
   readonly productGroup: ProductGroup;
+  readonly name: string | null;
+  readonly subtype: SecuritiesSubtype | null;
   readonly isin: string | null;
   readonly nominal: string | null;
   readonly issuerCountry: string | null;
@@ -82,6 +92,8 @@ export function createTransaction(draft: TransactionDraft): Transaction {
     fee: decimal(draft.fee),
     balance: decimal(draft.balance),
     productGroup: draft.productGroup,
+    name: draft.name,
+    subtype: draft.subtype,
     isin: draft.isin,
     nominal: decimalOrNull(draft.nominal),
     issuerCountry: draft.issuerCountry,

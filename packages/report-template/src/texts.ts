@@ -12,7 +12,10 @@ export const defaultReportTexts = {
   includedGroupsLabel: 'Produktové skupiny v reportu',
   productGroupLabels: {
     crypto: 'Kryptoměny',
-    securities: 'Cenné papíry',
+    stock: 'Akcie',
+    etf: 'ETF',
+    fund: 'Fondy',
+    bond: 'Dluhopisy',
     other: 'Ostatní investiční produkty',
   },
   yes: 'Ano',

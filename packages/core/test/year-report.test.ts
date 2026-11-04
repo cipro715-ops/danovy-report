@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   InvalidRulesError,
+  PLUSO_EXPORT_V2,
   buildYearReport,
   decimal,
   importPlusoCsv,
@@ -10,10 +11,10 @@ import type { ImportResult, YearReport } from '../src/index.js';
 import { cryptoRules, historyCsv } from './helpers.js';
 
 describe('buildYearReport', () => {
-  it('treats an exact three-year holding as taxable and the next second as exempt', () => {
-    const boughtAt = '2022-01-01T00:30:00+01:00';
-    const exactSale = '2024-12-31T23:30:00Z';
-    const laterSale = '2024-12-31T23:30:01Z';
+  it('treats the anniversary calendar day as taxable and the next day as exempt', () => {
+    const boughtAt = '2022-01-01T10:00:00+01:00';
+    const exactSale = '2025-01-01T15:00:00+01:00';
+    const laterSale = '2025-01-02T09:00:00+01:00';
 
     expect(taxYearInPrague(exactSale)).toBe(2025);
     expect(taxYearInPrague(boughtAt)).toBe(2022);
@@ -29,7 +30,7 @@ describe('buildYearReport', () => {
 
     const later = reportFor(roundTrip('later', boughtAt, laterSale, '1000'), 0);
     expect(later.lots[0]?.holdingPeriod.years).toBe(3);
-    expect(later.lots[0]?.holdingPeriod.seconds).toBe(1);
+    expect(later.lots[0]?.holdingPeriod.days).toBeGreaterThan(0);
     expect(later.lots[0]?.timeTestExempt).toBe(true);
     expect(later.lots[0]?.exemptionReason).toBe('time-test');
 
@@ -42,7 +43,8 @@ describe('buildYearReport', () => {
   it('measures the time test in Prague civil time across a DST offset change', () => {
     const boughtAt = '2022-10-29T23:30:00+02:00';
     const anniversary = '2025-10-29T23:30:00+01:00';
-    const oneSecondLater = '2025-10-29T23:30:01+01:00';
+    const laterSameDay = '2025-10-29T23:30:01+01:00';
+    const nextDay = '2025-10-30T08:00:00+01:00';
     const utcAnniversary = '2025-10-29T21:30:00Z';
 
     const exact = reportFor(roundTrip('dst', boughtAt, anniversary, '1000'), 0);
@@ -50,26 +52,33 @@ describe('buildYearReport', () => {
     expect(exact.lots[0]?.holdingPeriod.exceedsWholeYears).toBe(false);
     expect(exact.lots[0]?.timeTestExempt).toBe(false);
 
-    const later = reportFor(roundTrip('dst-later', boughtAt, oneSecondLater, '1000'), 0);
-    expect(later.lots[0]?.timeTestExempt).toBe(true);
+    const later = reportFor(roundTrip('dst-later', boughtAt, laterSameDay, '1000'), 0);
+    expect(later.lots[0]?.timeTestExempt).toBe(false);
+
+    const followingDay = reportFor(roundTrip('dst-next', boughtAt, nextDay, '1000'), 0);
+    expect(followingDay.lots[0]?.timeTestExempt).toBe(true);
 
     const earlyByUtc = reportFor(roundTrip('dst-utc', boughtAt, utcAnniversary, '1000'), 0);
-    expect(earlyByUtc.lots[0]?.holdingPeriod.years).toBe(2);
+    expect(earlyByUtc.lots[0]?.holdingPeriod.years).toBe(3);
     expect(earlyByUtc.lots[0]?.timeTestExempt).toBe(false);
   });
 
   it('ends a 29 February acquisition three years later on 28 February', () => {
     const boughtAt = '2024-02-29T12:00:00+01:00';
     const anniversary = '2027-02-28T12:00:00+01:00';
-    const oneSecondLater = '2027-02-28T12:00:01+01:00';
+    const laterSameDay = '2027-02-28T18:00:00+01:00';
+    const nextDay = '2027-03-01T08:00:00+01:00';
 
     const exact = reportFor(roundTrip('leap', boughtAt, anniversary, '1000'), 0, 2027);
     expect(exact.lots[0]?.holdingPeriod.years).toBe(3);
     expect(exact.lots[0]?.holdingPeriod.exceedsWholeYears).toBe(false);
     expect(exact.lots[0]?.timeTestExempt).toBe(false);
 
-    const later = reportFor(roundTrip('leap-later', boughtAt, oneSecondLater, '1000'), 0, 2027);
-    expect(later.lots[0]?.timeTestExempt).toBe(true);
+    const later = reportFor(roundTrip('leap-later', boughtAt, laterSameDay, '1000'), 0, 2027);
+    expect(later.lots[0]?.timeTestExempt).toBe(false);
+
+    const followingDay = reportFor(roundTrip('leap-next', boughtAt, nextDay, '1000'), 0, 2027);
+    expect(followingDay.lots[0]?.timeTestExempt).toBe(true);
   });
 
   it('exempts the year when gross proceeds are exactly at the value-test limit', () => {
@@ -84,6 +93,26 @@ describe('buildYearReport', () => {
     expect(report.taxable.proceedsCzk.isZero()).toBe(true);
     expect(report.taxable.costsCzk.isZero()).toBe(true);
     expect(report.taxable.gainLossCzk.isZero()).toBe(true);
+  });
+
+  it('applies the same value-test boundary to securities', () => {
+    const atLimit = buildYearReport(securitiesSale('40000', '100000'), 2025, {
+      ...cryptoRules(2025, '100000'),
+      productGroup: 'securities',
+    });
+    expect(atLimit.valueTest.grossProceedsCzk.equals(decimal('100000'))).toBe(true);
+    expect(atLimit.valueTest.exempt).toBe(true);
+    expect(atLimit.lots[0]?.exemptionReason).toBe('value-test');
+    expect(atLimit.lots[0]?.timeTestExempt).toBe(false);
+
+    const above = buildYearReport(securitiesSale('40000', '100000.01'), 2025, {
+      ...cryptoRules(2025, '100000'),
+      productGroup: 'securities',
+    });
+    expect(above.valueTest.grossProceedsCzk.equals(decimal('100000.01'))).toBe(true);
+    expect(above.valueTest.exempt).toBe(false);
+    expect(above.lots[0]?.exempt).toBe(false);
+    expect(above.taxable.gainLossCzk.equals(decimal('60000.01'))).toBe(true);
   });
 
   it('does not exempt the year when gross proceeds are above the configured limit', () => {
@@ -171,7 +200,7 @@ describe('buildYearReport', () => {
   it('rejects rules that do not apply to the requested crypto year', () => {
     const imported = saleOf('10', '20');
     expect(() =>
-      buildYearReport(imported, 2025, { ...cryptoRules(2025), productGroup: 'securities' }),
+      buildYearReport(imported, 2025, { ...cryptoRules(2025), productGroup: 'other' }),
     ).toThrow(InvalidRulesError);
     expect(() => buildYearReport(imported, 2025, { ...cryptoRules(2025), taxYear: 2026 })).toThrow(
       InvalidRulesError,
@@ -195,6 +224,20 @@ function roundTrip(id: string, boughtAt: string, soldAt: string, proceeds: strin
       leg(`${id}-4`, `${id}-sell`, soldAt, 'Prodej kryptoměny', 'CZK', proceeds),
     ]),
   );
+}
+
+function securitiesSale(cost: string, proceeds: string): ImportResult {
+  const afterBuy = decimal('200000').minus(cost);
+  const afterSell = afterBuy.plus(proceeds);
+  const header = PLUSO_EXPORT_V2.header.join(',');
+  const lines = [
+    `1,dep,2025-01-01T10:00:00+01:00,Dotace uživatelského konta,CZK,200000,0,200000,,,,,,,,`,
+    `2,buy,2025-03-01T10:00:00+01:00,Nákup akcie,CZK,-${cost},0,${afterBuy.toString()},Akcie,Share,CZ0000000001,,CZ,2025-03-03,,`,
+    `3,buy,2025-03-01T10:00:00+01:00,Nákup akcie,SHR,1,0,1,Akcie,Share,CZ0000000001,,CZ,2025-03-03,,`,
+    `4,sell,2025-06-01T10:00:00+02:00,Prodej akcie,SHR,-1,0,0,Akcie,Share,CZ0000000001,,CZ,2025-06-03,,`,
+    `5,sell,2025-06-01T10:00:00+02:00,Prodej akcie,CZK,${proceeds},0,${afterSell.toString()},Akcie,Share,CZ0000000001,,CZ,2025-06-03,,`,
+  ];
+  return importPlusoCsv([header, ...lines].join('\n'));
 }
 
 function saleOf(cost: string, proceeds: string): ImportResult {

@@ -102,7 +102,7 @@ const cryptoLots: readonly RealizedLotRow[] = [
 
 const bondLot: RealizedLotRow = {
   id: 'lot-bond-1',
-  productGroup: 'securities',
+  productGroup: 'bond',
   productName: 'Dluhopis Ukázka 2028',
   isinOrId: 'DEMO00000001',
   lotLabel: 'ukazka-dluhopis-01 · lot 1',
@@ -152,7 +152,7 @@ const summaries: readonly ProductGroupSummary[] = [
     testNote: 'Informativní. Část lotů splňuje časový test, část ne.',
   },
   {
-    productGroup: 'securities',
+    productGroup: 'bond',
     tradeCount: 1,
     incomeCzk: bondDisposal,
     expenseCzk: bondAcquisition,
@@ -178,7 +178,7 @@ export const sampleReport: TaxReport = {
   periodFrom: '2025-01-01',
   periodTo: '2025-12-31',
   issuedOn: '2026-11-03',
-  includedProductGroups: ['crypto', 'securities'],
+  includedProductGroups: ['crypto', 'bond'],
   summaries,
   lots: [...cryptoLots, bondLot],
   securities: [bondDetail],

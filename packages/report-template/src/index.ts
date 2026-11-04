@@ -48,7 +48,7 @@ export {
   taxYearsInImport,
 } from './from-year-report.js';
 export type { TaxReportBuildOptions } from './from-year-report.js';
-export { describeCoreError } from './core-error-text.js';
+export { describeCoreError, describeImportWarning } from './core-error-text.js';
 export {
   TEXT_KEYS,
   TEXT_KEY_LABELS,
