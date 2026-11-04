@@ -179,6 +179,20 @@ export class InvalidRulesError extends CoreError {
   }
 }
 
+export class MissingFxRateError extends CoreError {
+  override readonly code = 'missing-fx-rate' as const;
+
+  constructor(
+    readonly currency: string,
+    readonly year: number,
+    readonly sourceOperationId: string,
+  ) {
+    super(
+      `No jednotný kurz is configured for ${currency} in ${year} (operation ${sourceOperationId}). A rate is not invented.`,
+    );
+  }
+}
+
 export class UnsupportedFeeError extends CoreError {
   override readonly code = 'unsupported-fee' as const;
 

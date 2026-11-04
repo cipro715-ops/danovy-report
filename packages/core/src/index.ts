@@ -1,10 +1,23 @@
 export { decimal, isNotApplicable, Decimal } from './money.js';
-export { PRODUCT_GROUPS, createTransaction } from './transaction.js';
-export type { ProductGroup, Transaction, TransactionDraft } from './transaction.js';
+export { PRODUCT_GROUPS, SECURITIES_SUBTYPES, createTransaction } from './transaction.js';
+export type {
+  ProductGroup,
+  SecuritiesSubtype,
+  Transaction,
+  TransactionDraft,
+} from './transaction.js';
 export type { TaxYearRules } from './tax-year-rules.js';
 
 export { importPlusoCsv } from './import-pluso.js';
-export type { AccountMovement, ImportOptions, ImportResult, Trade, TradeFee } from './model.js';
+export type {
+  AccountMovement,
+  ImportOptions,
+  ImportResult,
+  ImportWarning,
+  IncomeRecord,
+  Trade,
+  TradeFee,
+} from './model.js';
 
 export { computeFifo } from './fifo.js';
 export type { FifoLotRow, FifoResult, OpenLot } from './fifo.js';
@@ -22,9 +35,12 @@ export { DEFAULT_FEE_TREATMENT, FEE_TREATMENTS } from './fee-treatment.js';
 export type { CalculationOptions, FeeTreatment } from './fee-treatment.js';
 
 export { DEFAULT_TYPE_MAPPING } from './type-mapping.js';
-export type { MovementKind, SourceKind, TypeMappingRule } from './type-mapping.js';
+export type { IncomeKind, MovementKind, SourceKind, TypeMappingRule } from './type-mapping.js';
 
-export { SOURCE_FORMATS } from './formats.js';
+export { GFR_UNIFIED_RATES } from './fx-rates.js';
+export type { UnifiedExchangeRate } from './fx-rates.js';
+
+export { PLUSO_EXPORT_V1, PLUSO_EXPORT_V2, SOURCE_FORMATS } from './formats.js';
 export type { SourceFormat } from './formats.js';
 
 export { holdingExceedsYears, taxYearInPrague } from './prague-time.js';
@@ -38,6 +54,7 @@ export {
   InvalidCsvError,
   InvalidDateError,
   InvalidRowError,
+  MissingFxRateError,
   InvalidRulesError,
   InvalidTradeError,
   NonZeroStartError,

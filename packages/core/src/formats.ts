@@ -8,14 +8,40 @@ import { UnknownFormatError } from './errors.js';
 export interface SourceFormat {
   readonly id: string;
   readonly header: readonly string[];
+  /**
+   * `confirmed` matches an export Pluso has published.
+   * `proposal` is accepted here but Pluso has not confirmed the shape.
+   */
+  readonly status: 'confirmed' | 'proposal';
 }
 
 export const PLUSO_EXPORT_V1: SourceFormat = {
   id: 'pluso-export-v1',
+  status: 'confirmed',
   header: ['ID', 'ID obchodu', 'Datum', 'Typ transakce', 'Měna', 'Částka', 'Poplatek', 'Zůstatek'],
 };
 
-export const SOURCE_FORMATS: readonly SourceFormat[] = [PLUSO_EXPORT_V1];
+/**
+ * Extended account history. The first eight columns match v1.
+ * Pluso has not confirmed this shape; it stays a proposal.
+ */
+export const PLUSO_EXPORT_V2: SourceFormat = {
+  id: 'pluso-export-v2',
+  status: 'proposal',
+  header: [
+    ...PLUSO_EXPORT_V1.header,
+    'Produktová skupina',
+    'Název',
+    'ISIN',
+    'Nominál',
+    'Země emitenta',
+    'Datum vypořádání',
+    'AÚV',
+    'Sražená daň',
+  ],
+};
+
+export const SOURCE_FORMATS: readonly SourceFormat[] = [PLUSO_EXPORT_V1, PLUSO_EXPORT_V2];
 
 export function detectSourceFormat(columns: readonly string[]): SourceFormat {
   const match = SOURCE_FORMATS.find((format) => sameHeader(format.header, columns));
