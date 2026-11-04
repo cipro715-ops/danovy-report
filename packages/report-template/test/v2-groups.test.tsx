@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { MissingFxRateError, importPlusoCsv } from '@danovy-report/core';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { TaxReportView, describeCoreError, planSections, taxReportForYear } from '../src/index.js';
+import {
+  TaxReportView,
+  describeCoreError,
+  describeImportWarning,
+  planSections,
+  taxReportForYear,
+} from '../src/index.js';
 
 const csv = readFileSync(
   new URL('../../core/test/fixtures/pluso-export-test-vsechny-skupiny.csv', import.meta.url),
@@ -68,5 +74,16 @@ describe('v2 product groups and a missing rate', () => {
     expect(message).toContain('není nastavený jednotný kurz');
     expect(message).toContain('2026');
     expect(message).not.toContain('MissingFxRateError');
+  });
+
+  it('shows a warning for the TBOND redemption that has no settlement date', () => {
+    const warning = imported.warnings.find((item) => item.sourceOperationId === 'broker-5585');
+    expect(warning?.code).toBe('settlement-date-missing');
+    const text = describeImportWarning(warning ?? imported.warnings[0]!);
+    expect(text).toContain('broker-5585');
+    expect(text).toContain('datum vypořádání');
+    expect(text).toContain('datum obchodu');
+    const bond = report.lots.find((lot) => lot.lotLabel.startsWith('broker-5585'));
+    expect(bond?.heldLongerThanTimeTest).toBe(false);
   });
 });

@@ -129,7 +129,7 @@ export interface IncomeRecord {
 }
 
 export interface ImportWarning {
-  readonly code: 'fx-rate-missing' | 'fx-rate-placeholder';
+  readonly code: 'fx-rate-missing' | 'fx-rate-placeholder' | 'settlement-date-missing';
   readonly currency: string;
   readonly year: number;
   readonly rowNumber: number;

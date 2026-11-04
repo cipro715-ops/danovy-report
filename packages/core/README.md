@@ -54,7 +54,7 @@ Prodej bez dostatečného množství vyhodí `insufficient-holdings`. Nulová na
 
 FIFO se spočítá z celé historie. Do roku spadají prodeje s `taxYear` rovným zvolenému roku a pohyby na účtu z téhož roku. `trades` obsahuje obchody toho roku a také nákupy, z jejichž lotů se v roce prodávalo, aby šel u každého řádku dohledat informační poplatek.
 
-- **Časový test.** Lot je osvobozený, když prodej padne až na kalendářní den po výročí v čase Europe/Prague. Prodej v den výročí není osvobozený, ať je v kteroukoliv hodinu. 29. únor se v nepřestupném roce posouvá na 28. únor; ten den ještě nestačí.
+- **Časový test.** Lot je osvobozený, když prodej padne až na kalendářní den po výročí v čase Europe/Prague. Prodej v den výročí není osvobozený, ať je v kteroukoliv hodinu. 29. únor se v nepřestupném roce posouvá na 28. únor; ten den ještě nestačí. U krypta se berou data obchodu. U cenných papírů, včetně podílových fondů (potvrzeno), se berou data vypořádání nákupu a prodeje. Chybí-li datum vypořádání, použije se datum obchodu a import přidá varování `settlement-date-missing`. Test se nepřeskočí.
 - **Hodnotový test.** `valueTest.grossProceedsCzk` je úhrn hrubých příjmů ze všech prodejů krypta v roce, včetně prodejů, které zároveň projdou časovým testem. `valueTest.exempt` je pravda, když je úhrn menší nebo roven `rules.valueTestLimitCzk`. Nad limit se hodnotový test neuplatní na nic; časový test u jednotlivých lotů zůstává.
 - **Součty.** `totals`, `exempt` a `taxable` mají příjmy, náklady a zisk nebo ztrátu. Ztráta zůstává záporná. Osvobozený a zdanitelný díl se v součtu rovnají celkovému. Strop dílčího základu podle § 10 (nesmí klesnout pod nulu) se neaplikuje.
 
@@ -62,7 +62,7 @@ FIFO se spočítá z celé historie. Do roku spadají prodeje s `taxYear` rovný
 
 Přepočet USD a EUR bere jednotný kurz GFŘ z roku, ve kterém je transakce zaúčtovaná (`GFR_UNIFIED_RATES` v `src/fx-rates.ts`). Meziroční kroky se nezaokrouhlují. Reportované částky v CZK se na konci zaokrouhlí na haléře (`roundCzk`, `ROUND_HALF_UP`).
 
-`availableTaxYears(importResult, supportedFromYear)` vrátí roky, ve kterých je obchod, pohyb nebo příjem, a které nejsou starší než `supportedFromYear`. Stejný `ImportResult` lze předat `buildYearReport` znovu pro jiný rok.
+`availableTaxYears(importResult, supportedFromYear)` vrátí roky, ve kterých je obchod, pohyb nebo příjem, a které nejsou starší než `supportedFromYear`. `defaultTaxYear` z nich vybere poslední už uzavřený rok v čase Europe/Prague (rok menší než dnešní). Když takový není, vezme poslední dostupný rok. Stejný `ImportResult` lze předat `buildYearReport` znovu pro jiný rok.
 
 Poplatek je v `Částka` (režim `included-in-price` pro kryptoměny i cenné papíry, `DEFAULT_FEE_TREATMENT_BY_GROUP`). Sloupec `Poplatek` zůstává informační a do zůstatku pořád vstupuje. Režim `add-to-cost-deduct-from-proceeds` lze zapnout pro jednu skupinu přes `feeTreatmentByGroup`.
 

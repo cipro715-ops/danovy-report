@@ -13,6 +13,9 @@ import {
   buildYearReport,
   computeFifo,
   decimal,
+  defaultTaxYear,
+  holdingPeriodOf,
+  holdingExceedsYears,
   importPlusoCsv,
   type YearReport,
 } from '../src/index.js';
@@ -37,7 +40,10 @@ describe('Pluso export v2', () => {
     expect(PLUSO_EXPORT_V2.status).toBe('proposal');
     expect(PLUSO_EXPORT_V2.id).toBe('pluso-export-v2');
     expect(imported.formatId).toBe('pluso-export-v2');
-    expect(imported.warnings.map((warning) => warning.code)).toEqual(['fx-rate-missing']);
+    expect(imported.warnings.map((warning) => warning.code)).toEqual([
+      'settlement-date-missing',
+      'fx-rate-missing',
+    ]);
 
     const error = catchError(() =>
       importPlusoCsv(`${PLUSO_EXPORT_V2.header.join(',')},Poznámka\n`),
@@ -131,8 +137,13 @@ describe('Pluso export v2', () => {
     expect(dividend?.taxYear).toBe(2026);
     expect(dividend?.grossAmountCzk).toBeNull();
     expect(dividend?.fxStatus).toBe('missing');
-    expect(imported.warnings.map((warning) => warning.sourceOperationId)).toEqual(['broker-5650']);
-    expect(imported.warnings[0]?.code).toBe('fx-rate-missing');
+    expect(imported.warnings.map((warning) => warning.sourceOperationId)).toEqual([
+      'broker-5585',
+      'broker-5650',
+    ]);
+    expect(
+      imported.warnings.find((warning) => warning.sourceOperationId === 'broker-5650')?.code,
+    ).toBe('fx-rate-missing');
 
     const withoutUsd2025 = importPlusoCsv(csv, {
       fxRates: GFR_UNIFIED_RATES.filter((entry) => entry.year !== 2025 || entry.currency !== 'USD'),
@@ -300,6 +311,21 @@ describe('2025 lots from the v2 fixture', () => {
       (total, income) => total.plus(income.netAmountCzk ?? decimal('0')),
       decimal('0'),
     );
+    const fund = securities?.lots.find((lot) => lot.asset === 'TFOND');
+    expect(fund?.subtype).toBe('fund');
+    expect(fund?.timeTestExempt).toBe(false);
+    expect(fund?.valueTestExempt).toBe(securities?.valueTest.exempt);
+    expect(securities?.valueTest.exempt).toBe(false);
+
+    const redemption = securities?.lots.find((lot) => lot.saleOperationId === 'broker-5585');
+    const redemptionWarning = imported.warnings.find(
+      (warning) => warning.sourceOperationId === 'broker-5585',
+    );
+    expect(redemptionWarning?.code).toBe('settlement-date-missing');
+    expect(redemption?.timeTestExempt).toBe(false);
+    expect(redemption?.holdingPeriod.years).toBe(2);
+    expect(redemption?.quantity.equals(decimal('2'))).toBe(true);
+
     expect(msftGross.equals(decimal('145.02'))).toBe(true);
     expect(msftTax.equals(decimal('21.84'))).toBe(true);
     expect(msftNet.equals(decimal('123.18'))).toBe(true);
@@ -376,12 +402,89 @@ describe('2025 lots from the v2 fixture', () => {
   });
 });
 
+describe('settlement date versus trade date', () => {
+  it('is not exempt when the buy settled two days after a trade date that would pass', () => {
+    const text = v2([
+      row(
+        '1',
+        'dep',
+        '2022-01-01T09:00:00+01:00',
+        'Dotace uživatelského konta',
+        'CZK',
+        '1000',
+        '0',
+        '1000',
+      ),
+      settled(
+        '2',
+        'buy',
+        '2022-01-01T10:00:00+01:00',
+        'Nákup akcie',
+        'CZK',
+        '-100',
+        '900',
+        '2022-01-03',
+      ),
+      settled(
+        '3',
+        'buy',
+        '2022-01-01T10:00:00+01:00',
+        'Nákup akcie',
+        'ONE',
+        '1',
+        '1',
+        '2022-01-03',
+      ),
+      settled(
+        '4',
+        'sell',
+        '2025-01-02T10:00:00+01:00',
+        'Prodej akcie',
+        'ONE',
+        '-1',
+        '0',
+        '2025-01-02',
+      ),
+      settled(
+        '5',
+        'sell',
+        '2025-01-02T10:00:00+01:00',
+        'Prodej akcie',
+        'CZK',
+        '150',
+        '1050',
+        '2025-01-02',
+      ),
+    ]);
+    const parsed = importPlusoCsv(text);
+    const byTrade = holdingExceedsYears(
+      holdingPeriodOf('2022-01-01T10:00:00+01:00', '2025-01-02T10:00:00+01:00'),
+      3,
+    );
+    const bySettlement = holdingExceedsYears(
+      holdingPeriodOf('2022-01-03T12:00:00Z', '2025-01-02T12:00:00Z'),
+      3,
+    );
+    expect(byTrade).toBe(true);
+    expect(bySettlement).toBe(false);
+    const year = buildYearReport(parsed, 2025, {
+      ...cryptoRules(2025, '0'),
+      productGroup: 'securities',
+    });
+    expect(year.lots[0]?.timeTestExempt).toBe(false);
+    expect(parsed.warnings.some((warning) => warning.code === 'settlement-date-missing')).toBe(
+      false,
+    );
+  });
+});
+
 describe('tax year selection', () => {
-  it('lists 2025 and 2026, defaults to the latest, and keeps 2026 out of the 2025 report', () => {
+  it('lists 2025 and 2026 and opens the latest completed year', () => {
     expect(availableTaxYears(imported, 2025)).toEqual([2025, 2026]);
     const years = availableTaxYears(imported, 2025);
-    const latest = years[years.length - 1];
-    expect(latest).toBe(2026);
+    expect(defaultTaxYear(years, new Date('2026-11-04T12:00:00Z'))).toBe(2025);
+    expect(defaultTaxYear([2026], new Date('2026-11-04T12:00:00Z'))).toBe(2026);
+    expect(defaultTaxYear([2024], new Date('2026-11-04T12:00:00Z'))).toBe(2024);
 
     const year2025 = report(2025);
     expect(year2025.lots.some((lot) => lot.saleOperationId === 'coinmate-5637')).toBe(false);
@@ -585,7 +688,11 @@ describe('instrument queues and a missing trade rate', () => {
       ),
     ]);
     const parsed = importPlusoCsv(text);
-    expect(parsed.warnings.map((warning) => warning.sourceOperationId)).toEqual(['usd']);
+    expect(
+      parsed.warnings.some(
+        (warning) => warning.code === 'fx-rate-missing' && warning.sourceOperationId === 'usd',
+      ),
+    ).toBe(true);
     expect(parsed.trades.find((trade) => trade.sourceOperationId === 'usd')?.czkAmount).toBeNull();
     const year = buildYearReport(parsed, 2025, cryptoRules(2025, '0'));
     expect(year.lots[0]?.proceedsCzk.equals(decimal('50'))).toBe(true);
@@ -596,6 +703,36 @@ describe('instrument queues and a missing trade rate', () => {
     ).toBeInstanceOf(MissingFxRateError);
   });
 });
+
+function settled(
+  id: string,
+  operationId: string,
+  bookedAt: string,
+  type: string,
+  currency: string,
+  amount: string,
+  balance: string,
+  settlement: string,
+): string {
+  return [
+    id,
+    operationId,
+    bookedAt,
+    type,
+    currency,
+    amount,
+    '0',
+    balance,
+    'Akcie',
+    'One',
+    'CZ0000000099',
+    '',
+    'CZ',
+    settlement,
+    '',
+    '',
+  ].join(',');
+}
 
 function v2(lines: readonly string[]): string {
   return [PLUSO_EXPORT_V2.header.join(','), ...lines].join('\n');

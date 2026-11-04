@@ -622,6 +622,16 @@ function mergeSecurities(
     throw new TradeLegsError(sourceOperationId, [], `Trade ${sourceOperationId} has no rows.`);
   }
   const security = preferSecurity(sourceOperationId, group, assetLeg.security, cashLeg.security);
+  if (security.settlementDate === null) {
+    warnings.push({
+      code: 'settlement-date-missing',
+      currency: assetLeg.currency,
+      year: completion.taxYear,
+      rowNumber: assetLeg.rowNumber,
+      sourceOperationId,
+      message: `Trade ${sourceOperationId} has no settlement date. The time test uses the trade date.`,
+    });
+  }
 
   return {
     sourceOperationId,

@@ -11,6 +11,7 @@ import {
   UnknownTypeError,
   MissingFxRateError,
   UnsupportedFeeError,
+  type ImportWarning,
 } from '@danovy-report/core';
 import { formatQuantity } from './format.js';
 
@@ -66,4 +67,15 @@ export function describeCoreError(error: unknown): string {
     return 'Soubor se nepodařilo zpracovat. Zkontrolujte, že jde o celý export Pluso.';
   }
   return 'Soubor se nepodařilo zpracovat.';
+}
+
+/** Czech text for a non-fatal import warning. The report is still calculated. */
+export function describeImportWarning(warning: ImportWarning): string {
+  if (warning.code === 'settlement-date-missing') {
+    return `Obchod ${warning.sourceOperationId} nemá datum vypořádání. Časový test použil datum obchodu.`;
+  }
+  if (warning.code === 'fx-rate-missing') {
+    return `Pro ${warning.currency} v roce ${warning.year} není nastavený jednotný kurz. Kurz se nedoplňuje.`;
+  }
+  return `Jednotný kurz pro ${warning.currency} v roce ${warning.year} je jen zástupná hodnota (${warning.message}).`;
 }

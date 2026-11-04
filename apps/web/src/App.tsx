@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { availableTaxYears, importPlusoCsv } from '@danovy-report/core';
+import { availableTaxYears, defaultTaxYear, importPlusoCsv } from '@danovy-report/core';
 import type { ImportResult } from '@danovy-report/core';
 import {
   TaxReportView,
   TemplateScreen,
   describeCoreError,
+  describeImportWarning,
   isProvisionalTaxYear,
   MVP_RULES_FROM_YEAR,
   pragueIsoDate,
@@ -168,6 +169,19 @@ export function App() {
           {calculationError}
         </p>
       ) : null}
+      {ready
+        ? ready.imported.warnings
+            .filter((warning) => warning.year === ready.year)
+            .map((warning) => (
+              <p
+                key={`${warning.code}:${warning.sourceOperationId}:${warning.rowNumber}`}
+                className="import-warning"
+                role="status"
+              >
+                {describeImportWarning(warning)}
+              </p>
+            ))
+        : null}
       {screen === 'template' ? (
         <TemplateScreen
           document={copy.template}
@@ -223,8 +237,8 @@ function reportOrNull(
  * Years the existing selector offers.
  * `availableTaxYears` keeps 2025 and later (the configured rules). A file that
  * only has earlier years still lists those years, and the option keeps the
- * "pravidla nenastavena" label. The latest year is the default. Changing the
- * selection calls `taxReportForYear` again on the same import.
+ * "pravidla nenastavena" label. The default is the latest completed year.
+ * Changing the selection calls `taxReportForYear` again on the same import.
  */
 function yearsForSelector(imported: ImportResult): readonly number[] {
   const supported = availableTaxYears(imported, MVP_RULES_FROM_YEAR);
@@ -250,7 +264,7 @@ async function readCsv(file: File, setLoad: (state: LoadState) => void): Promise
   try {
     const imported = importPlusoCsv(csv);
     const years = yearsForSelector(imported);
-    const year = years[years.length - 1];
+    const year = defaultTaxYear(years);
     if (year === undefined) {
       setLoad({
         status: 'error',

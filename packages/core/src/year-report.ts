@@ -7,7 +7,7 @@ import {
 import { computeFifo, type FifoLotRow } from './fifo.js';
 import { Decimal, decimal, roundCzk } from './money.js';
 import type { AccountMovement, ImportResult, IncomeRecord, Trade } from './model.js';
-import { holdingExceedsYears } from './prague-time.js';
+import { holdingExceedsYears, holdingPeriodOf, taxYearInPrague } from './prague-time.js';
 import type { TaxYearRules } from './tax-year-rules.js';
 
 const ZERO = decimal('0');
@@ -105,10 +105,29 @@ export interface YearReport {
 }
 
 /**
+ * Year the report opens on.
+ * The latest year in `years` that is already over in Europe/Prague.
+ * If every listed year is the current year or later, the latest listed year.
+ */
+export function defaultTaxYear(
+  years: readonly number[],
+  now: Date = new Date(),
+): number | undefined {
+  if (years.length === 0) {
+    return undefined;
+  }
+  const currentYear = taxYearInPrague(now.toISOString());
+  const sorted = [...years].sort((left, right) => left - right);
+  const completed = sorted.filter((year) => year < currentYear);
+  const pool = completed.length > 0 ? completed : sorted;
+  return pool[pool.length - 1];
+}
+
+/**
  * Calendar years present on the import that the caller's rules cover.
  * A year counts when any trade, account movement, or income is booked in it.
- * Years before `supportedFromYear` are omitted. The result is ascending;
- * the last entry is the default selection. Pass the same `ImportResult` to
+ * Years before `supportedFromYear` are omitted. The result is ascending.
+ * `defaultTaxYear` picks which one opens. Pass the same `ImportResult` to
  * `buildYearReport` for each year — the CSV is not read again.
  */
 export function availableTaxYears(
@@ -212,7 +231,8 @@ function buildGroup(
   );
   const grossProceedsCzk = sumDecimals(yearLots.map((row) => row.proceedsCzk));
   const valueExempt = grossProceedsCzk.lte(rules.valueTestLimitCzk);
-  const lots = yearLots.map((row) => classifyLot(row, rules, valueExempt));
+  const tradesByOperation = new Map(groupTrades.map((trade) => [trade.sourceOperationId, trade]));
+  const lots = yearLots.map((row) => classifyLot(row, rules, valueExempt, tradesByOperation));
   const exemptLots = lots.filter((row) => row.exempt);
   const taxableLots = lots.filter((row) => !row.exempt);
 
@@ -233,16 +253,44 @@ function buildGroup(
   };
 }
 
-function classifyLot(row: FifoLotRow, rules: TaxYearRules, valueExempt: boolean): ReportLotRow {
-  const timeTestExempt = holdingExceedsYears(row.holdingPeriod, rules.timeTestYears);
+function classifyLot(
+  row: FifoLotRow,
+  rules: TaxYearRules,
+  valueExempt: boolean,
+  tradesByOperation: ReadonlyMap<string, Trade>,
+): ReportLotRow {
+  const holdingPeriod = timeTestPeriod(row, tradesByOperation);
+  const timeTestExempt = holdingExceedsYears(holdingPeriod, rules.timeTestYears);
   const exempt = timeTestExempt || valueExempt;
   return {
     ...row,
+    holdingPeriod,
     timeTestExempt,
     valueTestExempt: valueExempt,
     exempt,
     exemptionReason: exemptionReason(timeTestExempt, valueExempt),
   };
+}
+
+/**
+ * Securities use settlement dates. A missing date falls back to the trade timestamp.
+ * Crypto has no settlement date and always uses the trade timestamp.
+ * Noon UTC keeps the calendar day stable in Europe/Prague.
+ */
+function timeTestPeriod(
+  row: FifoLotRow,
+  tradesByOperation: ReadonlyMap<string, Trade>,
+): FifoLotRow['holdingPeriod'] {
+  const acquired = timeTestInstant(tradesByOperation.get(row.lotOperationId), row.acquiredAt);
+  const sold = timeTestInstant(tradesByOperation.get(row.saleOperationId), row.soldAt);
+  return holdingPeriodOf(acquired, sold);
+}
+
+function timeTestInstant(trade: Trade | undefined, bookedAt: string): string {
+  if (trade?.productGroup === 'securities' && trade.settlementDate) {
+    return `${trade.settlementDate}T12:00:00Z`;
+  }
+  return bookedAt;
 }
 
 function exemptionReason(timeTestExempt: boolean, valueTestExempt: boolean): ExemptionReason {

@@ -23,7 +23,7 @@ export type {
 export { computeFifo } from './fifo.js';
 export type { FifoLotRow, FifoResult, OpenLot } from './fifo.js';
 
-export { availableTaxYears, buildYearReport } from './year-report.js';
+export { availableTaxYears, buildYearReport, defaultTaxYear } from './year-report.js';
 export type {
   AccruedInterestEntry,
   ExemptionReason,
@@ -51,7 +51,7 @@ export type { UnifiedExchangeRate } from './fx-rates.js';
 export { PLUSO_EXPORT_V1, PLUSO_EXPORT_V2, SOURCE_FORMATS } from './formats.js';
 export type { SourceFormat } from './formats.js';
 
-export { holdingExceedsYears, taxYearInPrague } from './prague-time.js';
+export { holdingExceedsYears, holdingPeriodOf, taxYearInPrague } from './prague-time.js';
 export type { HoldingPeriod } from './prague-time.js';
 
 export {
