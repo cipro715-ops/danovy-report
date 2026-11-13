@@ -107,8 +107,10 @@ function FormTable({
   return (
     <table className="filing-form">
       <caption>
-        <EditableText textKey={titleKey} text={title} className="filing-caption" />
-        <span className="sample-tag">{SAMPLE_TAG}</span>
+        <div className="filing-caption-bar">
+          <EditableText textKey={titleKey} text={title} className="filing-caption" />
+          <span className="sample-tag">{SAMPLE_TAG}</span>
+        </div>
       </caption>
       <tbody>
         {rows.map((row) => (

@@ -590,13 +590,6 @@
   font-weight: 700;
 }
 
-.filing-form caption {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .filing-caption {
   font: inherit;
   font-weight: 700;
@@ -678,7 +671,9 @@
   border-collapse: collapse;
 }
 
+/* display:flex on the caption itself becomes a narrow side column in Chrome print. */
 .filing-form caption {
+  display: table-caption;
   caption-side: top;
   padding: 5px 8px;
   background: #f1f2f5;
@@ -689,6 +684,13 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   text-align: left;
+}
+
+.filing-caption-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .filing-form th,

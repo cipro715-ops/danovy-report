@@ -68,6 +68,8 @@ describe('static tax-form sample', () => {
     const printed = renderToString(<TaxReportView report={sampleReport} mode="print" />);
     const filing = filingHtml(printed);
 
+    expect(filing).toContain('class="filing-caption-bar"');
+    expect(filing).toContain('<caption>');
     expect(filing).toContain('Ukázka: jak a kam to zapsat v daňovém přiznání');
     expect(filing).toContain('UKÁZKOVÝ PŘÍKLAD – nejde o vaše údaje');
     expect(filing).toContain('Prodej kryptoaktiv');

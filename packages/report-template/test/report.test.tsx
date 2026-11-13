@@ -298,6 +298,20 @@ describe('print stylesheet', () => {
     expect(bar).toContain('-webkit-print-color-adjust: exact');
     expect(css).not.toContain('border-bottom: 3px solid #3b5bdb');
   });
+
+  it('keeps the filing caption a table caption so print does not turn it into a column', () => {
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const captionRules = [...css.matchAll(/\.filing-form caption\s*\{([^}]*)\}/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(captionRules.length).toBeGreaterThan(0);
+    for (const rule of captionRules) {
+      expect(rule).not.toMatch(/display:\s*(?:flex|grid|block|inline-block)\b/);
+    }
+    expect(captionRules.join('\n')).toContain('display: table-caption');
+    const bar = css.match(/\.filing-caption-bar\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(bar).toContain('display: flex');
+  });
 });
 
 describe('report header logo', () => {
