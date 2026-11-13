@@ -192,6 +192,8 @@ describe('renderToString', () => {
     expect(printed).not.toContain('skryto v PDF');
     expect(printed).not.toContain('data-section="income"');
     expect(printed).not.toContain('Dividendy, úroky a ostatní výnosy');
+    expect(printed).not.toContain('Základ daně');
+    expect(printed).toContain('ISIN / ID');
     expect(printed).toContain('data-section="securities" data-number="3"');
     expect(printed).toContain('data-section="faq" data-number="4"');
     expect(printed).toContain('scope="col"');

@@ -1,5 +1,6 @@
 import type { ReportEditorController } from '../copy/editor.js';
 import { formatDateCs, formatPeriod } from '../format.js';
+import { presentReport } from '../presentation.js';
 import { planSections } from '../sections.js';
 import type { PlannedSection, ReportMode, TaxReport } from '../types.js';
 import { EditableText, ReportEditorProvider } from './editable.js';
@@ -84,6 +85,7 @@ export function TaxReportView({
   mode: ReportMode;
   editor?: ReportEditorController | null;
 }) {
+  const view = presentReport(report);
   const sections = planSections(report, mode);
   const summary = sections.find((section) => section.id === 'summary') ?? null;
   const following = sections.filter((section) => section.id !== 'summary');
@@ -93,31 +95,31 @@ export function TaxReportView({
     <ReportEditorProvider value={activeEditor}>
       <article className="tax-report">
         <section className="sheet sheet-portrait" data-sheet="intro">
-          <ReportHeader report={report} />
+          <ReportHeader report={view} />
           <div className="disclaimer" role="note">
             <EditableText
               textKey="disclaimer"
-              text={report.texts.disclaimer}
+              text={view.texts.disclaimer}
               className="disclaimer-body"
             />
-            {report.provisionalNote ? <p>{report.provisionalNote}</p> : null}
+            {view.provisionalNote ? <p>{view.provisionalNote}</p> : null}
           </div>
           {summary === null ? null : summary.hidden ? (
-            <CollapsedSection section={summary} badge={report.texts.hiddenInPdf} />
+            <CollapsedSection section={summary} badge={view.texts.hiddenInPdf} />
           ) : (
-            <SectionBody report={report} section={summary} />
+            <SectionBody report={view} section={summary} />
           )}
         </section>
         {following.map((section) =>
           section.hidden ? (
-            <CollapsedSection key={section.id} section={section} badge={report.texts.hiddenInPdf} />
+            <CollapsedSection key={section.id} section={section} badge={view.texts.hiddenInPdf} />
           ) : (
             <section
               key={section.id}
               className={`sheet sheet-${section.page}`}
               data-sheet={section.id}
             >
-              <SectionBody report={report} section={section} />
+              <SectionBody report={view} section={section} />
             </section>
           ),
         )}

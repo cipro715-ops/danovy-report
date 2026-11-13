@@ -1,3 +1,4 @@
+import { reportHasSecurities } from './presentation.js';
 import type { PlannedSection, ReportMode, ReportSectionId, TaxReport } from './types.js';
 
 const SECTION_ORDER = ['summary', 'transactions', 'securities', 'income', 'faq'] as const;
@@ -30,6 +31,15 @@ export function sectionHasData(report: TaxReport, id: ReportSectionId): boolean 
 }
 
 /**
+ * A crypto-only report has no securities or dividend section to preview.
+ * Other reports still collapse an empty section in preview.
+ */
+function showsEmptyPlaceholder(report: TaxReport, id: ReportSectionId): boolean {
+  if (reportHasSecurities(report)) return true;
+  return id !== 'securities' && id !== 'income';
+}
+
+/**
  * Sections with rows are numbered in document order.
  * Empty sections disappear in print and stay collapsed in preview, without taking a number.
  */
@@ -41,7 +51,7 @@ export function planSections(report: TaxReport, mode: ReportMode): readonly Plan
     const copy = report.texts.sections[id];
     const hasData = sectionHasData(report, id);
     if (!hasData) {
-      if (mode === 'preview') {
+      if (mode === 'preview' && showsEmptyPlaceholder(report, id)) {
         planned.push({
           id,
           title: copy.title,

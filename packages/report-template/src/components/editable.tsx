@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ReportEditorController } from '../copy/editor.js';
 import { TEXT_KEY_LABELS, type ResolvedFaqItem, type TextKey } from '../copy/document.js';
+import { mentionsSecurities } from '../presentation.js';
 
 const EditorContext = createContext<ReportEditorController | null>(null);
 
@@ -49,16 +50,18 @@ export function EditableText({
   if (!editor) {
     return <PlainText text={text} className={className} />;
   }
-  return <EditableField editor={editor} textKey={textKey} className={className} />;
+  return <EditableField editor={editor} textKey={textKey} text={text} className={className} />;
 }
 
 function EditableField({
   editor,
   textKey,
+  text,
   className,
 }: {
   editor: ReportEditorController;
   textKey: TextKey;
+  text: string;
   className: string;
 }) {
   const field = editor.fields[textKey];
@@ -161,18 +164,33 @@ function EditableField({
           </div>
         </form>
       ) : (
-        <PlainText text={field.value} className={className} />
+        <PlainText text={text} className={className} />
       )}
     </div>
   );
 }
 
-export function EditableFaq({ fallback }: { fallback: readonly ResolvedFaqItem[] }) {
+function showsFaqItem(
+  item: { readonly question: string; readonly answer: string },
+  suppressSecuritiesMentions: boolean,
+): boolean {
+  if (!suppressSecuritiesMentions) return true;
+  return !mentionsSecurities(item.question) && !mentionsSecurities(item.answer);
+}
+
+export function EditableFaq({
+  fallback,
+  suppressSecuritiesMentions = false,
+}: {
+  fallback: readonly ResolvedFaqItem[];
+  suppressSecuritiesMentions?: boolean;
+}) {
   const editor = useReportEditor();
+  const items = fallback.filter((item) => showsFaqItem(item, suppressSecuritiesMentions));
   if (!editor) {
     return (
       <div className="faq-list">
-        {fallback.map((item) => (
+        {items.map((item) => (
           <article key={item.id} className="faq-item">
             <h3>{item.question}</h3>
             <p>{item.answer}</p>
@@ -181,13 +199,21 @@ export function EditableFaq({ fallback }: { fallback: readonly ResolvedFaqItem[]
       </div>
     );
   }
-  return <FaqEditor editor={editor} />;
+  return <FaqEditor editor={editor} suppressSecuritiesMentions={suppressSecuritiesMentions} />;
 }
 
-function FaqEditor({ editor }: { editor: ReportEditorController }) {
+function FaqEditor({
+  editor,
+  suppressSecuritiesMentions,
+}: {
+  editor: ReportEditorController;
+  suppressSecuritiesMentions: boolean;
+}) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const visible = editor.faqItems.filter((item) => !item.deleted || item.stale);
+  const visible = editor.faqItems.filter(
+    (item) => (!item.deleted || item.stale) && showsFaqItem(item, suppressSecuritiesMentions),
+  );
   const order = editor.faqItems.filter((item) => !item.deleted).map((item) => item.id);
 
   return (

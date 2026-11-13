@@ -61,7 +61,6 @@ export const defaultReportTexts = {
         quantity: 'Počet kusů',
         acquisitionValue: 'Celková hodnota pořízení',
         disposalValue: 'Hodnota při prodeji / výběru',
-        taxBase: 'Základ daně / srážka / zajištění',
         gainLoss: 'Zisk / ztráta',
       },
     },

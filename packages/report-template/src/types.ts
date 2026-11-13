@@ -77,7 +77,10 @@ export interface RealizedLotRow {
   readonly quantityFractionDigits: number;
   readonly acquisitionValue: Decimal | null;
   readonly disposalValue: Decimal | null;
-  /** Tax base, withholding, or a security deposit. `null` when it does not apply. */
+  /**
+   * Tax base, withholding, or a security deposit. `null` when it does not apply.
+   * The report does not render this column.
+   */
   readonly taxBase: Decimal | null;
   readonly gainLoss: Decimal | null;
 }
@@ -171,7 +174,6 @@ export interface TransactionSectionTexts {
     readonly quantity: string;
     readonly acquisitionValue: string;
     readonly disposalValue: string;
-    readonly taxBase: string;
     readonly gainLoss: string;
   };
 }

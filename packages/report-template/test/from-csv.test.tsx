@@ -111,18 +111,22 @@ describe('fixture CSV through the core into the template', () => {
     expect(printed).toContain('+51,12');
     expect(printed).toContain('5\u00A0249,52');
     expect(printed).toContain('5\u00A0198,40');
-    expect(printed).toContain('class="na">N/A</span>');
     expect(printed).toContain('>0,00');
     expect(printed).toContain('coinmate-167215 · lot 3');
     expect(printed).toContain('data-section="faq" data-number="3"');
     expect(printed).not.toContain('Doplňující údaje pro cenné papíry');
     expect(printed).not.toContain('Dividendy, úroky a ostatní výnosy');
+    expect(printed).not.toContain('Základ daně');
+    expect(printed).not.toContain('ISIN');
     expect(printed).not.toContain('skryto v PDF');
     expect(printed).not.toContain('NaN');
 
-    expect(preview).toContain('skryto v PDF');
-    expect(preview).toContain('data-section="securities"');
-    expect(preview).toContain('data-hidden="true"');
+    expect(preview).not.toContain('skryto v PDF');
+    expect(preview).not.toContain('data-section="securities"');
+    expect(preview).not.toContain('data-section="income"');
+    expect(preview).not.toContain('data-hidden="true"');
+    expect(preview).not.toContain('Základ daně');
+    expect(preview).not.toContain('ISIN');
   });
 });
 
