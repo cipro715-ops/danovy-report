@@ -99,7 +99,7 @@ describe('fixture CSV through the core into the template', () => {
     const printedSections = planSections(view, 'print').map((section) => section.id);
     expect(printedSections).not.toContain('securities');
     expect(printedSections).not.toContain('income');
-    expect(printedSections).toEqual(['summary', 'transactions', 'faq']);
+    expect(printedSections).toEqual(['summary', 'transactions', 'filing', 'faq']);
     expect(view.provisionalNote).toContain('Pro rok 2024 nejsou daňová pravidla nastavená');
   });
 
@@ -113,7 +113,7 @@ describe('fixture CSV through the core into the template', () => {
     expect(printed).toContain('5\u00A0198,40');
     expect(printed).toContain('>0,00');
     expect(printed).toContain('coinmate-167215 · lot 3');
-    expect(printed).toContain('data-section="faq" data-number="3"');
+    expect(printed).toContain('data-section="faq" data-number="4"');
     expect(printed).not.toContain('Doplňující údaje pro cenné papíry');
     expect(printed).not.toContain('Dividendy, úroky a ostatní výnosy');
     expect(printed).not.toContain('Základ daně');

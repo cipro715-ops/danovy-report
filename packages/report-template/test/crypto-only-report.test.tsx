@@ -76,11 +76,13 @@ describe('crypto-only report', () => {
     expect(planSections(report, 'print').map((section) => section.id)).toEqual([
       'summary',
       'transactions',
+      'filing',
       'faq',
     ]);
     expect(planSections(report, 'preview').map((section) => section.id)).toEqual([
       'summary',
       'transactions',
+      'filing',
       'faq',
     ]);
 

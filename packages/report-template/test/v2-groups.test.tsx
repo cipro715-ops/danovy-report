@@ -58,6 +58,7 @@ describe('v2 product groups and a missing rate', () => {
     expect(planSections(view, 'print').map((section) => section.id)).toEqual([
       'summary',
       'transactions',
+      'filing',
       'faq',
     ]);
   });

@@ -1,6 +1,7 @@
 export type {
   FaqItem,
   FaqSectionTexts,
+  FilingSectionTexts,
   IncomeRow,
   IncomeSectionTexts,
   PlannedSection,

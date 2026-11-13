@@ -534,6 +534,197 @@
   font-size: 0.9rem;
 }
 
+.sheet-empty {
+  display: flex;
+  flex-direction: column;
+}
+
+.empty-year {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.empty-year-card {
+  width: 100%;
+  max-width: 148mm;
+  border: 1px solid #dfe3ec;
+  border-radius: 10px;
+  padding: 34px 30px;
+  text-align: center;
+}
+
+.empty-year-mark {
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 14px;
+}
+
+.empty-year-card h2 {
+  margin: 0 0 8px;
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.empty-year-card p {
+  max-width: 440px;
+  margin: 6px auto;
+  color: #3b4456;
+  font-size: 10.5pt;
+  line-height: 1.55;
+}
+
+.report-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #e6e9f0;
+  color: #7a8396;
+  font-size: 8.5pt;
+  line-height: 1.5;
+}
+
+.report-foot-body p {
+  margin: 0;
+}
+
+.filing-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.filing-top p {
+  margin: 8px 0 0;
+  color: #5b6475;
+  font-size: 9.5pt;
+}
+
+.filing-top + .report-header-bar {
+  margin-bottom: 16px;
+}
+
+.filing-ok {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: #e9f7ef;
+  border: 1px solid #bfe5cc;
+  border-radius: 8px;
+  color: #1d5c36;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.filing-banner {
+  margin: 0 0 8px;
+  color: #8a5a00;
+  font-size: 10.5pt;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.filing-form {
+  width: 100%;
+  margin: 0 0 8px;
+  border: 1.5px solid #1c2230;
+  border-collapse: collapse;
+}
+
+.filing-form caption {
+  caption-side: top;
+  padding: 5px 8px;
+  background: #f1f2f5;
+  border: 1.5px solid #1c2230;
+  border-bottom: 0;
+  color: #1c2230;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.filing-form th,
+.filing-form td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #9aa1ad;
+  font-size: 10pt;
+  text-align: left;
+}
+
+.filing-form tr:last-child th,
+.filing-form tr:last-child td {
+  border-bottom: 0;
+}
+
+.filing-form th {
+  width: 3.2rem;
+  border-right: 1px solid #9aa1ad;
+  font-weight: 700;
+  text-align: center;
+}
+
+.filing-value {
+  width: 8.2rem;
+  border-left: 1px solid #9aa1ad;
+  background: #fff8d6;
+  box-shadow: inset 0 0 0 2px #f2b600;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.sample-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: #fff3c4;
+  color: #8a5a00;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: 1px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.filing-note {
+  margin: 0 0 16px;
+  padding-left: 10px;
+  border-left: 3px solid #0a5cff;
+  color: #3b4456;
+  font-size: 10pt;
+  line-height: 1.5;
+}
+
+.filing-explain-title {
+  margin: 4px 0 6px;
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.filing-explain {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.filing-explain li {
+  margin: 0 0 4px;
+  color: #3b4456;
+  font-size: 9.5pt;
+  line-height: 1.45;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -563,6 +754,10 @@
 
   .tax-report > .sheet:not(:first-child) {
     break-before: page;
+  }
+
+  .sheet.sheet-empty {
+    min-height: 260mm;
   }
 
   .section-collapsed,

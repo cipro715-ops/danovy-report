@@ -85,6 +85,12 @@ export const defaultReportTexts = {
         withholdingTax: 'Sražená daň',
       },
     },
+    filing: {
+      title: 'Ukázka: jak a kam to zapsat v daňovém přiznání',
+      intro:
+        'Příjem z prodeje kryptoměn patří mezi ostatní příjmy podle § 10 zákona o daních z příjmů. Zapisuje se do Přílohy č. 2 a výsledek pak do hlavního formuláře.',
+      emptyMessage: 'Ukázka se zobrazí jen v reportu, který má transakce.',
+    },
     income: {
       title: 'Dividendy, úroky a ostatní výnosy',
       intro:

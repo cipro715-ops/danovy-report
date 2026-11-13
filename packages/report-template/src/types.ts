@@ -130,7 +130,8 @@ export interface FaqItem {
 
 export type ReportMode = 'preview' | 'print';
 
-export type ReportSectionId = 'summary' | 'transactions' | 'securities' | 'income' | 'faq';
+export type ReportSectionId =
+  'summary' | 'transactions' | 'securities' | 'income' | 'filing' | 'faq';
 
 export interface PlannedSection {
   readonly id: ReportSectionId;
@@ -223,6 +224,13 @@ export interface FaqSectionTexts {
   readonly emptyMessage: string;
 }
 
+/** Fixed tax-form example. The figures are not taken from the client. */
+export interface FilingSectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+}
+
 /**
  * Editable copy. Components render these strings and do not embed section titles,
  * the disclaimer, or FAQ text.
@@ -254,6 +262,7 @@ export interface ReportTexts {
     readonly transactions: TransactionSectionTexts;
     readonly securities: SecuritiesSectionTexts;
     readonly income: IncomeSectionTexts;
+    readonly filing: FilingSectionTexts;
     readonly faq: FaqSectionTexts;
   };
 }

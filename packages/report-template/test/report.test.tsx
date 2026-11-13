@@ -124,14 +124,16 @@ describe('empty sections', () => {
     expect(printed.map((section) => [section.id, section.number, section.hidden])).toEqual([
       ['summary', 1, false],
       ['transactions', 2, false],
-      ['faq', 3, false],
+      ['filing', 3, false],
+      ['faq', 4, false],
     ]);
     expect(preview.map((section) => [section.id, section.number, section.hidden])).toEqual([
       ['summary', 1, false],
       ['transactions', 2, false],
       ['securities', null, true],
       ['income', null, true],
-      ['faq', 3, false],
+      ['filing', 3, false],
+      ['faq', 4, false],
     ]);
   });
 
@@ -143,9 +145,11 @@ describe('empty sections', () => {
       'summary',
       'transactions',
       'securities',
+      'filing',
       'faq',
     ]);
-    expect(printed.find((section) => section.id === 'faq')?.number).toBe(4);
+    expect(printed.find((section) => section.id === 'faq')?.number).toBe(5);
+    expect(printed.find((section) => section.id === 'filing')?.page).toBe('portrait');
     expect(preview.find((section) => section.id === 'income')).toMatchObject({
       hidden: true,
       number: null,
@@ -185,7 +189,7 @@ describe('renderToString', () => {
     expect(preview).toContain('skryto v PDF');
     expect(preview).toContain('data-section="income"');
     expect(preview).toContain('data-hidden="true"');
-    expect(preview).toContain('data-section="faq" data-number="4"');
+    expect(preview).toContain('data-section="faq" data-number="5"');
     expect(preview).not.toContain('NaN');
     expect(preview).not.toContain('undefined');
 
@@ -195,7 +199,8 @@ describe('renderToString', () => {
     expect(printed).not.toContain('Základ daně');
     expect(printed).toContain('ISIN / ID');
     expect(printed).toContain('data-section="securities" data-number="3"');
-    expect(printed).toContain('data-section="faq" data-number="4"');
+    expect(printed).toContain('data-section="filing" data-number="4"');
+    expect(printed).toContain('data-section="faq" data-number="5"');
     expect(printed).toContain('scope="col"');
     expect(printed).toContain('scope="row"');
   });
@@ -254,10 +259,12 @@ describe('renderToString', () => {
       'transactions',
       'securities',
       'income',
+      'filing',
       'faq',
     ]);
     expect(html).toContain('data-section="income" data-number="4"');
-    expect(html).toContain('data-section="faq" data-number="5"');
+    expect(html).toContain('data-section="filing" data-number="5"');
+    expect(html).toContain('data-section="faq" data-number="6"');
     expect(html).toContain('Fond Ukázka');
     expect(html).toContain('class="na">N/A</span>');
     expect(html).toContain('>0,00</span>');

@@ -1,10 +1,11 @@
 import type { ReportEditorController } from '../copy/editor.js';
 import { formatDateCs, formatPeriod } from '../format.js';
-import { presentReport } from '../presentation.js';
+import { presentReport, reportHasTransactions } from '../presentation.js';
 import { planSections } from '../sections.js';
 import type { PlannedSection, ReportMode, TaxReport } from '../types.js';
 import { EditableText, ReportEditorProvider } from './editable.js';
 import { PlusoWordmark } from './PlusoWordmark.js';
+import { FilingSection } from './FilingSection.js';
 import {
   CollapsedSection,
   FaqSection,
@@ -27,6 +28,8 @@ function SectionBody({ report, section }: { report: TaxReport; section: PlannedS
       return <SecuritiesSection report={report} number={number} />;
     case 'income':
       return <IncomeSection report={report} number={number} />;
+    case 'filing':
+      return <FilingSection report={report} number={number} />;
     case 'faq':
       return <FaqSection report={report} number={number} />;
     default: {
@@ -85,11 +88,19 @@ export function TaxReportView({
   mode: ReportMode;
   editor?: ReportEditorController | null;
 }) {
+  const activeEditor = mode === 'preview' ? editor : null;
+  if (!reportHasTransactions(report)) {
+    return (
+      <ReportEditorProvider value={activeEditor}>
+        <EmptyYearReport report={report} />
+      </ReportEditorProvider>
+    );
+  }
+
   const view = presentReport(report);
   const sections = planSections(report, mode);
   const summary = sections.find((section) => section.id === 'summary') ?? null;
   const following = sections.filter((section) => section.id !== 'summary');
-  const activeEditor = mode === 'preview' ? editor : null;
 
   return (
     <ReportEditorProvider value={activeEditor}>
@@ -125,5 +136,51 @@ export function TaxReportView({
         )}
       </article>
     </ReportEditorProvider>
+  );
+}
+
+function EmptyYearReport({ report }: { report: TaxReport }) {
+  return (
+    <article className="tax-report">
+      <section className="sheet sheet-portrait sheet-empty" data-sheet="empty">
+        <ReportHeader report={report} />
+        <div className="empty-year">
+          <div className="empty-year-card">
+            <EmptyYearMark />
+            <h2>{`Za rok ${report.taxYear} nejsou v importu žádné transakce`}</h2>
+            <p>
+              V dodané historii účtu Pluso nejsou pro zvolené období žádné transakce k zobrazení.
+            </p>
+            <p>
+              Tato informace se týká pouze importovaných údajů. Nevypovídá o případných příjmech
+              mimo tento účet.
+            </p>
+          </div>
+        </div>
+        <footer className="report-foot">
+          <EditableText
+            textKey="disclaimer"
+            text={report.texts.disclaimer}
+            className="report-foot-body"
+          />
+        </footer>
+      </section>
+    </article>
+  );
+}
+
+function EmptyYearMark() {
+  return (
+    <svg className="empty-year-mark" viewBox="0 0 46 46" aria-hidden="true" focusable="false">
+      <circle cx="23" cy="23" r="23" fill="#e7eefc" />
+      <path
+        d="M13.5 23.5 20 30l13-14"
+        fill="none"
+        stroke="#1f3b8f"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

@@ -35,6 +35,14 @@ export function omitSecuritiesMentions(text: string): string {
  * or a product group other than crypto.
  * Zero rows for groups the client did not trade do not count.
  */
+/** Realized trades, securities rows, or income. Zero summary lines do not count. */
+export function reportHasTransactions(report: TaxReport): boolean {
+  if (report.lots.length > 0) return true;
+  if (report.securities.length > 0) return true;
+  if (report.incomes.length > 0) return true;
+  return report.summaries.some((row) => row.tradeCount > 0);
+}
+
 export function reportHasSecurities(report: TaxReport): boolean {
   if (report.securities.length > 0) return true;
   if (report.includedProductGroups.some((group) => SECURITY_GROUPS.has(group))) return true;
