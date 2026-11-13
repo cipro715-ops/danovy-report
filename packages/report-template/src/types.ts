@@ -77,7 +77,10 @@ export interface RealizedLotRow {
   readonly quantityFractionDigits: number;
   readonly acquisitionValue: Decimal | null;
   readonly disposalValue: Decimal | null;
-  /** Tax base, withholding, or a security deposit. `null` when it does not apply. */
+  /**
+   * Tax base, withholding, or a security deposit. `null` when it does not apply.
+   * The report does not render this column.
+   */
   readonly taxBase: Decimal | null;
   readonly gainLoss: Decimal | null;
 }
@@ -127,7 +130,8 @@ export interface FaqItem {
 
 export type ReportMode = 'preview' | 'print';
 
-export type ReportSectionId = 'summary' | 'transactions' | 'securities' | 'income' | 'faq';
+export type ReportSectionId =
+  'summary' | 'transactions' | 'securities' | 'income' | 'filing' | 'faq';
 
 export interface PlannedSection {
   readonly id: ReportSectionId;
@@ -171,7 +175,6 @@ export interface TransactionSectionTexts {
     readonly quantity: string;
     readonly acquisitionValue: string;
     readonly disposalValue: string;
-    readonly taxBase: string;
     readonly gainLoss: string;
   };
 }
@@ -221,6 +224,37 @@ export interface FaqSectionTexts {
   readonly emptyMessage: string;
 }
 
+/** Fixed tax-form example. The figures are not taken from the client. */
+export interface FilingSectionTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly emptyMessage: string;
+  /** Green note. Editable. */
+  readonly ok: string;
+  /**
+   * Example banner. Placeholders `{prijmy}` and `{vydaje}` are the fixed amounts.
+   */
+  readonly banner: string;
+  readonly appendixTitle: string;
+  readonly dapTitle: string;
+  readonly kindLabel: string;
+  readonly incomeLabel: string;
+  readonly expenseLabel: string;
+  readonly differenceLabel: string;
+  readonly baseLabel: string;
+  readonly proceedsNote: string;
+  readonly transferNote: string;
+  readonly explainTitle: string;
+  readonly explanations: readonly string[];
+}
+
+/** Empty-year card. `{rok}` in the title is replaced with the tax year. */
+export interface EmptyYearTexts {
+  readonly title: string;
+  readonly lead: string;
+  readonly detail: string;
+}
+
 /**
  * Editable copy. Components render these strings and do not embed section titles,
  * the disclaimer, or FAQ text.
@@ -247,11 +281,13 @@ export interface ReportTexts {
    * Placeholders: `{year}`, `{timeTest}`, `{limit}`.
    */
   readonly provisionalRulesNote: string;
+  readonly emptyYear: EmptyYearTexts;
   readonly sections: {
     readonly summary: SummarySectionTexts;
     readonly transactions: TransactionSectionTexts;
     readonly securities: SecuritiesSectionTexts;
     readonly income: IncomeSectionTexts;
+    readonly filing: FilingSectionTexts;
     readonly faq: FaqSectionTexts;
   };
 }

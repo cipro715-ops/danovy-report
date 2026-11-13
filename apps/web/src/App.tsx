@@ -36,6 +36,7 @@ export function App() {
   const [clientDraft, setClientDraft] = useState('Ukázkový klient');
   const [clientId, setClientId] = useState('Ukázkový klient');
   const [load, setLoad] = useState<LoadState>({ status: 'sample' });
+  const [showEmptyYear, setShowEmptyYear] = useState(false);
   const copy = useReportCopy(clientId);
 
   const ready = load.status === 'ready' ? load : null;
@@ -43,6 +44,7 @@ export function App() {
   const calculationError = importedReport?.error ?? null;
   const baseReport = importedReport?.report ?? (load.status === 'sample' ? sampleReport : null);
   const report = baseReport === null ? null : copy.applyCopy(baseReport);
+  const shown = report === null || !showEmptyYear ? report : emptyYearView(report);
 
   return (
     <div className="app">
@@ -64,7 +66,7 @@ export function App() {
             Šablona
           </button>
         </nav>
-        <span className="chrome-context">{contextLabel(load, report)}</span>
+        <span className="chrome-context">{contextLabel(load, shown)}</span>
         <span className="chrome-spacer" />
         <div className="mode-switch" role="group" aria-label="Režim zobrazení">
           <button
@@ -142,6 +144,16 @@ export function App() {
           </label>
         ) : null}
         {ready ? <span className="file-name">{ready.fileName}</span> : null}
+        <button
+          type="button"
+          className="btn"
+          aria-pressed={showEmptyYear}
+          onClick={() => {
+            setShowEmptyYear((current) => !current);
+          }}
+        >
+          Rok bez transakcí
+        </button>
         {load.status !== 'sample' ? (
           <button
             type="button"
@@ -188,13 +200,24 @@ export function App() {
           onSaveText={copy.saveTemplateText}
           onSaveFaq={copy.saveTemplateFaq}
         />
-      ) : report !== null ? (
+      ) : shown !== null ? (
         <div className="app-preview">
-          <TaxReportView report={report} mode={mode} editor={copy.editor} />
+          <TaxReportView report={shown} mode={mode} editor={copy.editor} />
         </div>
       ) : null}
     </div>
   );
+}
+
+function emptyYearView(report: TaxReport): TaxReport {
+  return {
+    ...report,
+    includedProductGroups: [],
+    summaries: [],
+    lots: [],
+    securities: [],
+    incomes: [],
+  };
 }
 
 function contextLabel(load: LoadState, report: TaxReport | null): string {

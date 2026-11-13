@@ -2,6 +2,7 @@ import {
   TEXT_KEYS,
   createDefaultTemplate,
   emptyOverrides,
+  textsRecordFromDefaults,
   type AddedFaqItem,
   type FaqItemOverride,
   type ReportTextOverrides,
@@ -137,9 +138,14 @@ function parseOverrides(raw: string, clientId: string): ReportTextOverrides | nu
 
 function parseTextMap(value: unknown): TemplateDocument['texts'] | null {
   if (!isRecord(value) || !onlyKeys(value, TEXT_KEYS)) return null;
+  const defaults = textsRecordFromDefaults();
   const texts = {} as Record<TextKey, string>;
   for (const key of TEXT_KEYS) {
     const entry = value[key];
+    if (entry === undefined) {
+      texts[key] = defaults[key];
+      continue;
+    }
     if (typeof entry !== 'string') return null;
     texts[key] = entry;
   }

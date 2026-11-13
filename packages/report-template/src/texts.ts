@@ -27,6 +27,12 @@ export const defaultReportTexts = {
     'Souhrnné částky jsou v korunách. Poplatek je jen informační a znovu se nepřičítá k nákladům ani neodečítá od příjmů.',
   provisionalRulesNote:
     'Pro rok {year} nejsou daňová pravidla nastavená. Čísla v reportu jsou jen výpočet jádra (časový test {timeTest}, hodnotový limit {limit}) a nejsou nastavením pro tento rok.',
+  emptyYear: {
+    title: 'Za rok {rok} nejsou v importu žádné transakce',
+    lead: 'V dodané historii účtu Pluso nejsou pro zvolené období žádné transakce k zobrazení.',
+    detail:
+      'Tato informace se týká pouze importovaných údajů. Nevypovídá o případných příjmech mimo tento účet.',
+  },
   sections: {
     summary: {
       title: 'Souhrn realizovaných obchodů podle produktových skupin',
@@ -61,7 +67,6 @@ export const defaultReportTexts = {
         quantity: 'Počet kusů',
         acquisitionValue: 'Celková hodnota pořízení',
         disposalValue: 'Hodnota při prodeji / výběru',
-        taxBase: 'Základ daně / srážka / zajištění',
         gainLoss: 'Zisk / ztráta',
       },
     },
@@ -85,6 +90,34 @@ export const defaultReportTexts = {
         fees: 'Poplatky',
         withholdingTax: 'Sražená daň',
       },
+    },
+    filing: {
+      title: 'Ukázka: jak a kam to zapsat v daňovém přiznání',
+      intro:
+        'Příjem z prodeje kryptoměn patří mezi ostatní příjmy podle § 10 zákona o daních z příjmů. Zapisuje se do Přílohy č. 2 a výsledek pak do hlavního formuláře.',
+      emptyMessage: 'Ukázka se zobrazí jen v reportu, který má transakce.',
+      ok: 'Pokud vaše příjmy z prodejů za rok nepřesáhly 100 000 Kč, nebo všechny prodané kusy splnily časový test, příjem je osvobozený a do přiznání ho neuvádíte. Ukázka níže se vás pak netýká.',
+      banner:
+        'UKÁZKOVÝ PŘÍKLAD – nejde o vaše údaje. Fiktivní klient prodal kryptoměny za {prijmy}, nakoupil je za {vydaje}.',
+      appendixTitle: 'PŘÍLOHA Č. 2 · Výpočet dílčího základu daně z ostatních příjmů (§ 10)',
+      dapTitle: 'DAP · 2. oddíl · Dílčí základy daně',
+      kindLabel: 'Druh příjmu: Prodej kryptoaktiv',
+      incomeLabel: 'Úhrn příjmů od všech poplatníků',
+      expenseLabel: 'Úhrn výdajů',
+      differenceLabel: 'Rozdíl (ř. 207 \u2212 ř. 208)',
+      baseLabel: 'Dílčí základ daně z ostatních příjmů podle § 10',
+      proceedsNote:
+        'Vaše čísla najdete v souhrnu reportu. Příjmy jsou součet hodnot při prodeji u lotů, které nesplnily časový test (tabulka 2, sloupec Hodnota při prodeji). Výdaje jsou jejich pořizovací ceny včetně poplatků. Ztráta se nevykazuje: když vyjde rozdíl záporný, uvádí se 0.',
+      transferNote: 'Hodnota z ř. 209 Přílohy č. 2 se přenáší sem.',
+      explainTitle: 'Vysvětlivky',
+      explanations: [
+        'Kryptoměny patří mezi ostatní příjmy podle § 10 zákona o daních z příjmů.',
+        'Příjem neuvádíte, pokud prodeje za rok nepřesáhly 100 000 Kč nebo každý prodaný kus jste drželi déle než 3 roky.',
+        'Výdaj je pořizovací cena prodaných kusů metodou FIFO včetně poplatků.',
+        'Ztráta se nepřenáší do dalších let a nesnižuje jiné příjmy; při záporném rozdílu se uvádí 0.',
+        'Osvobozený příjem nad 5 mil. Kč za rok se oznamuje finančnímu úřadu.',
+        'Ukázka je informativní, řádky odpovídají tiskopisu DAP pro rok 2025; ověřte s daňovým poradcem.',
+      ],
     },
     income: {
       title: 'Dividendy, úroky a ostatní výnosy',

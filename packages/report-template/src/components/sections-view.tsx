@@ -1,4 +1,5 @@
 import { formatInteger } from '../format.js';
+import { reportHasSecurities } from '../presentation.js';
 import type { PlannedSection, TaxReport } from '../types.js';
 import { EditableFaq, EditableText } from './editable.js';
 import {
@@ -98,6 +99,7 @@ export function SummarySection({ report, number }: { report: TaxReport; number: 
 export function TransactionsSection({ report, number }: { report: TaxReport; number: number }) {
   const copy = report.texts.sections.transactions;
   const na = report.texts.notApplicable;
+  const showIsin = reportHasSecurities(report);
 
   return (
     <section
@@ -112,7 +114,7 @@ export function TransactionsSection({ report, number }: { report: TaxReport; num
         <thead>
           <tr>
             <ColumnHeading label={copy.columns.productName} />
-            <ColumnHeading label={copy.columns.isinOrId} />
+            {showIsin ? <ColumnHeading label={copy.columns.isinOrId} /> : null}
             <ColumnHeading label={copy.columns.lot} />
             <ColumnHeading label={copy.columns.acquiredOn} />
             <ColumnHeading label={copy.columns.disposedOn} />
@@ -121,7 +123,6 @@ export function TransactionsSection({ report, number }: { report: TaxReport; num
             <ColumnHeading label={copy.columns.quantity} numeric />
             <ColumnHeading label={copy.columns.acquisitionValue} numeric />
             <ColumnHeading label={copy.columns.disposalValue} numeric />
-            <ColumnHeading label={copy.columns.taxBase} numeric />
             <ColumnHeading label={copy.columns.gainLoss} numeric />
           </tr>
         </thead>
@@ -129,9 +130,11 @@ export function TransactionsSection({ report, number }: { report: TaxReport; num
           {report.lots.map((row) => (
             <tr key={row.id} data-product-group={row.productGroup}>
               <th scope="row">{row.productName}</th>
-              <td>
-                <TextValue value={row.isinOrId} na={na} />
-              </td>
+              {showIsin ? (
+                <td>
+                  <TextValue value={row.isinOrId} na={na} />
+                </td>
+              ) : null}
               <td>{row.lotLabel}</td>
               <td className="nowrap">
                 <DateValue value={row.acquiredOn} na={na} />
@@ -170,9 +173,6 @@ export function TransactionsSection({ report, number }: { report: TaxReport; num
                   currencySuffix={null}
                   na={na}
                 />
-              </td>
-              <td className="num">
-                <PlainAmount value={row.taxBase} fractionDigits={2} currencySuffix={null} na={na} />
               </td>
               <td className="num">
                 <SignedAmount
@@ -362,6 +362,7 @@ export function FaqSection({ report, number }: { report: TaxReport; number: numb
       <SectionHeading id="faq" number={number} title={copy.title} />
       <EditableText textKey="faq.intro" text={copy.intro} className="section-intro" />
       <EditableFaq
+        suppressSecuritiesMentions={!reportHasSecurities(report)}
         fallback={report.faq.map((item) => ({
           id: item.id,
           question: item.question,

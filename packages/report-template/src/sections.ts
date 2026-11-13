@@ -1,12 +1,14 @@
+import { reportHasSecurities, reportHasTransactions } from './presentation.js';
 import type { PlannedSection, ReportMode, ReportSectionId, TaxReport } from './types.js';
 
-const SECTION_ORDER = ['summary', 'transactions', 'securities', 'income', 'faq'] as const;
+const SECTION_ORDER = ['summary', 'transactions', 'securities', 'income', 'filing', 'faq'] as const;
 
 const SECTION_PAGE = {
   summary: 'portrait',
   transactions: 'landscape',
   securities: 'landscape',
   income: 'landscape',
+  filing: 'portrait',
   faq: 'portrait',
 } as const satisfies Record<ReportSectionId, 'portrait' | 'landscape'>;
 
@@ -20,6 +22,8 @@ export function sectionHasData(report: TaxReport, id: ReportSectionId): boolean 
       return report.securities.length > 0;
     case 'income':
       return report.incomes.length > 0;
+    case 'filing':
+      return reportHasTransactions(report);
     case 'faq':
       return report.faq.length > 0;
     default: {
@@ -27,6 +31,15 @@ export function sectionHasData(report: TaxReport, id: ReportSectionId): boolean 
       return unreachable;
     }
   }
+}
+
+/**
+ * A crypto-only report has no securities or dividend section to preview.
+ * Other reports still collapse an empty section in preview.
+ */
+function showsEmptyPlaceholder(report: TaxReport, id: ReportSectionId): boolean {
+  if (reportHasSecurities(report)) return true;
+  return id !== 'securities' && id !== 'income';
 }
 
 /**
@@ -41,7 +54,7 @@ export function planSections(report: TaxReport, mode: ReportMode): readonly Plan
     const copy = report.texts.sections[id];
     const hasData = sectionHasData(report, id);
     if (!hasData) {
-      if (mode === 'preview') {
+      if (mode === 'preview' && showsEmptyPlaceholder(report, id)) {
         planned.push({
           id,
           title: copy.title,
