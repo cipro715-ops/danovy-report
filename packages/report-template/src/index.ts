@@ -1,5 +1,6 @@
 export type {
   FaqItem,
+  EmptyYearTexts,
   FaqSectionTexts,
   FilingSectionTexts,
   IncomeRow,

@@ -563,11 +563,43 @@
   margin: 0 auto 14px;
 }
 
-.empty-year-card h2 {
+.empty-year-title {
   margin: 0 0 8px;
   font-size: 15pt;
   font-weight: 700;
   line-height: 1.3;
+}
+
+.empty-year-title p,
+.empty-year-lead p,
+.empty-year-detail p,
+.section-title-text p,
+.filing-ok p,
+.filing-banner p,
+.filing-note p,
+.filing-caption p,
+.filing-row-label p,
+.filing-explain-title p,
+.filing-explain-item p {
+  margin: 0;
+}
+
+.section-title-text,
+.filing-explain-title {
+  font: inherit;
+  font-weight: 700;
+}
+
+.filing-form caption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filing-caption {
+  font: inherit;
+  font-weight: 700;
 }
 
 .empty-year-card p {
@@ -576,6 +608,15 @@
   color: #3b4456;
   font-size: 10.5pt;
   line-height: 1.55;
+}
+
+.empty-year-card .empty-year-title p {
+  max-width: none;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
 }
 
 .report-foot {

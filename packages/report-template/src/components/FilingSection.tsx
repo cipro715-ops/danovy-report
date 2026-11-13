@@ -1,26 +1,29 @@
-import { PlusoWordmark } from './PlusoWordmark.js';
-import { SectionHeading } from './values.js';
+import type { TextKey } from '../copy/document.js';
 import type { TaxReport } from '../types.js';
+import { EditableText } from './editable.js';
+import { PlusoWordmark } from './PlusoWordmark.js';
 
 const NBSP = '\u00A0';
-const MINUS = '\u2212';
 
 const INCOME = `206${NBSP}000 Kč`;
 const EXPENSE = `139${NBSP}800 Kč`;
 const DIFFERENCE = `66${NBSP}200 Kč`;
+const EXAMPLE_CODE = 'C';
+const SAMPLE_TAG = 'UKÁZKA';
 
-const EXPLANATIONS = [
-  'Kryptoměny patří mezi ostatní příjmy podle § 10 zákona o daních z příjmů.',
-  'Příjem neuvádíte, pokud prodeje za rok nepřesáhly 100 000 Kč nebo každý prodaný kus jste drželi déle než 3 roky.',
-  'Výdaj je pořizovací cena prodaných kusů metodou FIFO včetně poplatků.',
-  'Ztráta se nepřenáší do dalších let a nesnižuje jiné příjmy; při záporném rozdílu se uvádí 0.',
-  'Osvobozený příjem nad 5 mil. Kč za rok se oznamuje finančnímu úřadu.',
-  'Ukázka je informativní, řádky odpovídají tiskopisu DAP pro rok 2025; ověřte s daňovým poradcem.',
-] as const;
+const EXPLAIN_KEYS = [
+  'filing.explain.1',
+  'filing.explain.2',
+  'filing.explain.3',
+  'filing.explain.4',
+  'filing.explain.5',
+  'filing.explain.6',
+] as const satisfies readonly TextKey[];
 
 /**
  * The same illustrative DAP extract in every report that has transactions.
- * Figures are the approved example. They are not read from the client.
+ * Row numbers, the code, the amounts and the UKÁZKA tag stay fixed.
+ * The surrounding words come from the template.
  */
 export function FilingSection({ report, number }: { report: TaxReport; number: number }) {
   const copy = report.texts.sections.filing;
@@ -32,64 +35,89 @@ export function FilingSection({ report, number }: { report: TaxReport; number: n
         <p>{`Daňový report ${report.taxYear}`}</p>
       </div>
       <div className="report-header-bar" aria-hidden="true" />
-      <SectionHeading id="filing" number={number} title={copy.title} />
-      <p className="section-intro">{copy.intro}</p>
-      <p className="filing-ok">
-        Pokud vaše příjmy z prodejů za rok nepřesáhly 100 000 Kč, nebo všechny prodané kusy splnily
-        časový test, příjem je osvobozený a do přiznání ho neuvádíte. Ukázka níže se vás pak netýká.
-      </p>
-      <p className="filing-banner">
-        {`UKÁZKOVÝ PŘÍKLAD – nejde o vaše údaje. Fiktivní klient prodal kryptoměny za ${INCOME}, nakoupil je za ${EXPENSE}.`}
-      </p>
+      <div className="section-heading" id="section-filing">
+        <span className="section-index">{number}</span>
+        <EditableText textKey="filing.title" text={copy.title} className="section-title-text" />
+      </div>
+      <EditableText textKey="filing.intro" text={copy.intro} className="section-intro" />
+      <EditableText textKey="filing.ok" text={copy.ok} className="filing-ok" />
+      <EditableText
+        textKey="filing.banner"
+        text={withExampleAmounts(copy.banner)}
+        className="filing-banner"
+      />
       <FormTable
-        title="PŘÍLOHA Č. 2 · Výpočet dílčího základu daně z ostatních příjmů (§ 10)"
+        titleKey="filing.appendixTitle"
+        title={copy.appendixTitle}
         rows={[
-          ['kód', 'Druh příjmu: Prodej kryptoaktiv', 'C'],
-          ['207', 'Úhrn příjmů od všech poplatníků', INCOME],
-          ['208', 'Úhrn výdajů', EXPENSE],
-          ['209', `Rozdíl (ř. 207 ${MINUS} ř. 208)`, DIFFERENCE],
+          ['kód', copy.kindLabel, 'filing.kindLabel', EXAMPLE_CODE],
+          ['207', copy.incomeLabel, 'filing.incomeLabel', INCOME],
+          ['208', copy.expenseLabel, 'filing.expenseLabel', EXPENSE],
+          ['209', copy.differenceLabel, 'filing.differenceLabel', DIFFERENCE],
         ]}
       />
-      <p className="filing-note">
-        Vaše čísla najdete v souhrnu reportu. <strong>Příjmy</strong> jsou součet hodnot při prodeji
-        u lotů, které nesplnily časový test (tabulka 2, sloupec Hodnota při prodeji).{' '}
-        <strong>Výdaje</strong> jsou jejich pořizovací ceny včetně poplatků. Ztráta se nevykazuje:
-        když vyjde rozdíl záporný, uvádí se 0.
-      </p>
-      <FormTable
-        title="DAP · 2. oddíl · Dílčí základy daně"
-        rows={[['40', 'Dílčí základ daně z ostatních příjmů podle § 10', DIFFERENCE]]}
+      <EditableText
+        textKey="filing.proceedsNote"
+        text={copy.proceedsNote}
+        className="filing-note"
       />
-      <p className="filing-note">Hodnota z ř. 209 Přílohy č. 2 se přenáší sem.</p>
-      <h3 className="filing-explain-title">Vysvětlivky</h3>
+      <FormTable
+        titleKey="filing.dapTitle"
+        title={copy.dapTitle}
+        rows={[['40', copy.baseLabel, 'filing.baseLabel', DIFFERENCE]]}
+      />
+      <EditableText
+        textKey="filing.transferNote"
+        text={copy.transferNote}
+        className="filing-note"
+      />
+      <EditableText
+        textKey="filing.explainTitle"
+        text={copy.explainTitle}
+        className="filing-explain-title"
+      />
       <ul className="filing-explain">
-        {EXPLANATIONS.map((item) => (
-          <li key={item}>{item}</li>
+        {EXPLAIN_KEYS.map((key, index) => (
+          <li key={key}>
+            <EditableText
+              textKey={key}
+              text={copy.explanations[index] ?? ''}
+              className="filing-explain-item"
+            />
+          </li>
         ))}
       </ul>
     </section>
   );
 }
 
+function withExampleAmounts(text: string): string {
+  return text.replaceAll('{prijmy}', INCOME).replaceAll('{vydaje}', EXPENSE);
+}
+
 function FormTable({
+  titleKey,
   title,
   rows,
 }: {
+  titleKey: TextKey;
   title: string;
-  rows: readonly (readonly [string, string, string])[];
+  rows: readonly (readonly [string, string, TextKey, string])[];
 }) {
   return (
     <table className="filing-form">
       <caption>
-        <span>{title}</span>
-        <span className="sample-tag">UKÁZKA</span>
+        <EditableText textKey={titleKey} text={title} className="filing-caption" />
+        <span className="sample-tag">{SAMPLE_TAG}</span>
       </caption>
       <tbody>
         {rows.map((row) => (
           <tr key={row[0]}>
             <th scope="row">{row[0]}</th>
-            <td>{row[1]}</td>
-            <td className="filing-value">{row[2]}</td>
+            <td>
+              <EditableText textKey={row[2]} text={row[1]} className="filing-row-label" />
+            </td>
+            <td className="filing-value">{row[3]}</td>
           </tr>
         ))}
       </tbody>

@@ -229,6 +229,30 @@ export interface FilingSectionTexts {
   readonly title: string;
   readonly intro: string;
   readonly emptyMessage: string;
+  /** Green note. Editable. */
+  readonly ok: string;
+  /**
+   * Example banner. Placeholders `{prijmy}` and `{vydaje}` are the fixed amounts.
+   */
+  readonly banner: string;
+  readonly appendixTitle: string;
+  readonly dapTitle: string;
+  readonly kindLabel: string;
+  readonly incomeLabel: string;
+  readonly expenseLabel: string;
+  readonly differenceLabel: string;
+  readonly baseLabel: string;
+  readonly proceedsNote: string;
+  readonly transferNote: string;
+  readonly explainTitle: string;
+  readonly explanations: readonly string[];
+}
+
+/** Empty-year card. `{rok}` in the title is replaced with the tax year. */
+export interface EmptyYearTexts {
+  readonly title: string;
+  readonly lead: string;
+  readonly detail: string;
 }
 
 /**
@@ -257,6 +281,7 @@ export interface ReportTexts {
    * Placeholders: `{year}`, `{timeTest}`, `{limit}`.
    */
   readonly provisionalRulesNote: string;
+  readonly emptyYear: EmptyYearTexts;
   readonly sections: {
     readonly summary: SummarySectionTexts;
     readonly transactions: TransactionSectionTexts;

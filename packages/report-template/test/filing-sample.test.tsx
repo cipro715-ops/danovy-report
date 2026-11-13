@@ -1,8 +1,19 @@
 import { renderToString } from 'react-dom/server';
 import { importPlusoCsv } from '@danovy-report/core';
 import { describe, expect, it } from 'vitest';
-import { TaxReportView, sampleReport, taxReportForYear } from '../src/index.js';
-import type { TaxReport } from '../src/index.js';
+import {
+  TaxReportView,
+  createDefaultTemplate,
+  createLocalOverridesStore,
+  createLocalTemplateStore,
+  createMemoryStorage,
+  emptyOverrides,
+  resolveCopy,
+  sampleReport,
+  setTextOverride,
+  taxReportForYear,
+} from '../src/index.js';
+import type { ReportEditorController, TaxReport } from '../src/index.js';
 
 const NBSP = '\u00A0';
 
@@ -47,6 +58,7 @@ describe('year with no transactions', () => {
       expect(html).not.toContain('Příloha č. 2');
       expect(html).not.toContain('Doplňující údaje');
       expect(html).not.toContain('Kryptoměny');
+      expect(html).not.toContain('{rok}');
     }
   });
 });
@@ -75,6 +87,8 @@ describe('static tax-form sample', () => {
     expect(filing).not.toContain('Bitcoin');
     expect(filing).not.toContain(`4${NBSP}229`);
     expect(filing).not.toContain(sampleReport.clientName);
+    expect(filing).not.toContain('{prijmy}');
+    expect(filing).not.toContain('{vydaje}');
   });
 
   it('uses the same example when the report figures are different', () => {
@@ -88,5 +102,88 @@ describe('static tax-form sample', () => {
     expect(filing).toContain(`66${NBSP}200 Kč`);
     expect(filing).toContain('Daňový report 2026');
     expect(filing).not.toContain('Jiný klient');
+  });
+
+  it('applies a saved text override to the empty-year page and the filing sample', () => {
+    const template = createDefaultTemplate();
+    const overrides = [
+      ['emptyYear.title', 'Rok {rok} je bez transakcí'],
+      ['emptyYear.lead', 'Vlastní věta o prázdném roce.'],
+      ['filing.title', 'Vlastní nadpis ukázky'],
+      ['filing.ok', 'Vlastní zelená poznámka.'],
+      ['filing.explain.3', 'Vlastní věta o FIFO.'],
+    ].reduce(
+      (current, [key, value]) =>
+        setTextOverride(current, template, key as 'emptyYear.title', value ?? ''),
+      emptyOverrides('klient'),
+    );
+
+    const storage = createMemoryStorage();
+    const overrideStore = createLocalOverridesStore(storage);
+    const templateStore = createLocalTemplateStore(storage);
+    templateStore.save(template);
+    overrideStore.save('klient', overrides);
+    const loaded = overrideStore.load('klient');
+    const resolved = resolveCopy(template, loaded ?? overrides);
+
+    const empty = taxReportForYear(importPlusoCsv(depositCsv), 2025, {
+      clientName: 'Ukázkový klient',
+      accountId: 'UCT-0001',
+      issuedOn: '2026-01-03',
+    });
+    const emptyHtml = renderToString(
+      <TaxReportView report={{ ...empty, texts: resolved.texts }} mode="print" />,
+    );
+    expect(emptyHtml).toContain('Rok 2025 je bez transakcí');
+    expect(emptyHtml).toContain('Vlastní věta o prázdném roce.');
+    expect(emptyHtml).not.toContain('V dodané historii účtu Pluso');
+
+    const filing = filingHtml(
+      renderToString(
+        <TaxReportView report={{ ...sampleReport, texts: resolved.texts }} mode="print" />,
+      ),
+    );
+    expect(filing).toContain('Vlastní nadpis ukázky');
+    expect(filing).toContain('Vlastní zelená poznámka.');
+    expect(filing).toContain('Vlastní věta o FIFO.');
+    expect(filing).not.toContain('metodou FIFO');
+    expect(filing).toContain(`206${NBSP}000 Kč`);
+    expect(filing).toContain('>40<');
+    expect(filing).toContain('>C<');
+    expect(filing).toContain('UKÁZKA');
+
+    const editor: ReportEditorController = {
+      fields: resolved.fields,
+      faqItems: resolved.faqItems,
+      faqOrderStale: false,
+      saveText() {},
+      revertText() {},
+      adoptText() {},
+      saveFaq() {},
+      deleteFaq() {},
+      addFaq() {},
+      moveFaq() {},
+      reorderFaq() {},
+      adoptFaq() {},
+      adoptFaqOrder() {},
+    };
+    const preview = renderToString(
+      <TaxReportView report={{ ...empty, texts: resolved.texts }} mode="preview" editor={editor} />,
+    );
+    expect(preview).toContain('data-editable="emptyYear.title"');
+    expect(preview).toContain('data-editable="emptyYear.lead"');
+    expect(preview).toContain('data-editable="emptyYear.detail"');
+    const filingPreview = renderToString(
+      <TaxReportView
+        report={{ ...sampleReport, texts: resolved.texts }}
+        mode="preview"
+        editor={editor}
+      />,
+    );
+    expect(filingPreview).toContain('data-editable="filing.title"');
+    expect(filingPreview).toContain('data-editable="filing.intro"');
+    expect(filingPreview).toContain('data-editable="filing.ok"');
+    expect(filingPreview).toContain('data-editable="filing.banner"');
+    expect(filingPreview).toContain('data-editable="filing.explain.1"');
   });
 });

@@ -74,6 +74,12 @@ body {
   font-weight: 600;
 }
 
+.btn[aria-pressed='true'] {
+  background: #eef2ff;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
 button:focus-visible {
   outline: 2px solid #1e3a8a;
   outline-offset: 2px;

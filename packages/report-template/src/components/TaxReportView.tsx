@@ -147,14 +147,21 @@ function EmptyYearReport({ report }: { report: TaxReport }) {
         <div className="empty-year">
           <div className="empty-year-card">
             <EmptyYearMark />
-            <h2>{`Za rok ${report.taxYear} nejsou v importu žádné transakce`}</h2>
-            <p>
-              V dodané historii účtu Pluso nejsou pro zvolené období žádné transakce k zobrazení.
-            </p>
-            <p>
-              Tato informace se týká pouze importovaných údajů. Nevypovídá o případných příjmech
-              mimo tento účet.
-            </p>
+            <EditableText
+              textKey="emptyYear.title"
+              text={report.texts.emptyYear.title.replaceAll('{rok}', String(report.taxYear))}
+              className="empty-year-title"
+            />
+            <EditableText
+              textKey="emptyYear.lead"
+              text={report.texts.emptyYear.lead}
+              className="empty-year-lead"
+            />
+            <EditableText
+              textKey="emptyYear.detail"
+              text={report.texts.emptyYear.detail}
+              className="empty-year-detail"
+            />
           </div>
         </div>
         <footer className="report-foot">
