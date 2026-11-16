@@ -8,6 +8,8 @@ export type {
   PlannedSection,
   ProductGroupSummary,
   RealizedLotRow,
+  SalesBreakdown,
+  SalesBreakdownRow,
   ReportMode,
   ReportSectionId,
   ReportTexts,

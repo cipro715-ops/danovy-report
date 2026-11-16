@@ -18,6 +18,8 @@ import {
   type RealizedLotRow,
   type ReportProductGroup,
   type ReportTexts,
+  type SalesBreakdown,
+  type SalesBreakdownRow,
   type TaxReport,
 } from './types.js';
 
@@ -90,6 +92,7 @@ export function taxReportFromYearReport(
       lots.some((lot) => lot.productGroup === group),
     ),
     summaries: summariesFor(yearReport),
+    ...breakdownsFor(yearReport, prepared.texts),
     lots,
     securities: securitiesRows(yearReport),
     incomes: incomeRows(yearReport),
@@ -140,34 +143,99 @@ function summariesFor(yearReport: YearReport): readonly ProductGroupSummary[] {
     yearReport.groups.find((group) => group.productGroup === 'securities')?.valueTest.exempt ??
     false;
 
-  return REPORT_PRODUCT_GROUPS.map((productGroup) => {
+  return REPORT_PRODUCT_GROUPS.flatMap((productGroup) => {
     const groupLots = lots.filter((lot) => displayGroup(lot) === productGroup);
-    if (groupLots.length === 0) {
-      return {
-        productGroup,
-        tradeCount: 0,
-        incomeCzk: ZERO,
-        expenseCzk: ZERO,
-        gainLossCzk: ZERO,
-        feesCzk: ZERO,
-        testNote:
-          productGroup === 'other' ? 'Žádný realizovaný obchod.' : 'Žádný realizovaný prodej.',
-      };
-    }
+    if (groupLots.length === 0) return [];
     const valueExempt = productGroup === 'crypto' ? cryptoExempt : securitiesExempt;
-    return {
-      productGroup,
-      tradeCount: new Set(groupLots.map((lot) => lot.saleOperationId)).size,
-      incomeCzk: groupLots.reduce((total, lot) => total.plus(lot.proceedsCzk), ZERO),
-      expenseCzk: groupLots.reduce((total, lot) => total.plus(lot.costBasisCzk), ZERO),
-      gainLossCzk: groupLots.reduce((total, lot) => total.plus(lot.gainLossCzk), ZERO),
-      feesCzk: informationalSellFeesCzk(
-        trades.filter((trade) => tradeDisplay(trade) === productGroup),
-        yearReport.taxYear,
-      ),
-      testNote: lotsTestNote(groupLots, valueExempt),
-    };
+    return [
+      {
+        productGroup,
+        tradeCount: new Set(groupLots.map((lot) => lot.saleOperationId)).size,
+        incomeCzk: groupLots.reduce((total, lot) => total.plus(lot.proceedsCzk), ZERO),
+        expenseCzk: groupLots.reduce((total, lot) => total.plus(lot.costBasisCzk), ZERO),
+        gainLossCzk: groupLots.reduce((total, lot) => total.plus(lot.gainLossCzk), ZERO),
+        feesCzk: informationalSellFeesCzk(
+          trades.filter((trade) => tradeDisplay(trade) === productGroup),
+          yearReport.taxYear,
+        ),
+        testNote: lotsTestNote(groupLots, valueExempt),
+      },
+    ];
   });
+}
+
+const SECURITY_BREAKDOWN_GROUPS = ['stock', 'etf', 'fund', 'bond', 'other'] as const;
+
+/**
+ * Per-currency crypto sales and per-type securities sales.
+ * Both use the year report's already-rounded lots, so a row sum matches the
+ * family total to the haléř. The value-test flag is the core's, for the whole
+ * family, and is not recomputed per row.
+ */
+function breakdownsFor(
+  yearReport: YearReport,
+  texts: ReportTexts,
+): { readonly cryptoBreakdown: SalesBreakdown; readonly securitiesBreakdown: SalesBreakdown } {
+  const cryptoGroup = yearReport.groups.find((group) => group.productGroup === 'crypto');
+  const securitiesGroup = yearReport.groups.find((group) => group.productGroup === 'securities');
+  const cryptoLots = cryptoGroup?.lots ?? [];
+  const securityLots = securitiesGroup?.lots ?? [];
+  const currencies = [...new Set(cryptoLots.map((lot) => lot.asset))].sort((left, right) =>
+    left.localeCompare(right, 'cs'),
+  );
+
+  return {
+    cryptoBreakdown: toBreakdown(
+      cryptoLots,
+      cryptoGroup?.valueTest.exempt ?? false,
+      currencies.map((asset) => ({
+        key: asset,
+        label: asset,
+        lots: cryptoLots.filter((lot) => lot.asset === asset),
+      })),
+    ),
+    securitiesBreakdown: toBreakdown(
+      securityLots,
+      securitiesGroup?.valueTest.exempt ?? false,
+      SECURITY_BREAKDOWN_GROUPS.flatMap((productGroup) => {
+        const groupLots = securityLots.filter((lot) => displayGroup(lot) === productGroup);
+        if (groupLots.length === 0) return [];
+        return [
+          {
+            key: productGroup,
+            label: texts.productGroupLabels[productGroup],
+            lots: groupLots,
+          },
+        ];
+      }),
+    ),
+  };
+}
+
+function toBreakdown(
+  lots: readonly ReportLotRow[],
+  valueTestExempt: boolean,
+  groups: readonly { key: string; label: string; lots: readonly ReportLotRow[] }[],
+): SalesBreakdown {
+  return {
+    rows: groups.map((group) => ({ ...metrics(group.key, group.lots), label: group.label })),
+    total: metrics('total', lots),
+    valueTestExempt,
+  };
+}
+
+/** Sale count is distinct sales, not FIFO slices. Exempt proceeds ignore the value test. */
+function metrics(key: string, lots: readonly ReportLotRow[]): Omit<SalesBreakdownRow, 'label'> {
+  return {
+    key,
+    saleCount: new Set(lots.map((lot) => lot.saleOperationId)).size,
+    incomeCzk: lots.reduce((total, lot) => total.plus(lot.proceedsCzk), ZERO),
+    expenseCzk: lots.reduce((total, lot) => total.plus(lot.costBasisCzk), ZERO),
+    gainLossCzk: lots.reduce((total, lot) => total.plus(lot.gainLossCzk), ZERO),
+    timeTestExemptCzk: lots
+      .filter((lot) => lot.timeTestExempt)
+      .reduce((total, lot) => total.plus(lot.proceedsCzk), ZERO),
+  };
 }
 
 function informationalSellFeesCzk(trades: readonly Trade[], year: number): Decimal {

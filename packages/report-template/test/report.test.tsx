@@ -87,8 +87,7 @@ describe('sample report', () => {
     const cryptoLots = sampleReport.lots.filter((lot) => lot.productGroup === 'crypto');
     const bond = sampleReport.lots.find((lot) => lot.productGroup === 'bond');
     const crypto = sampleReport.summaries.find((row) => row.productGroup === 'crypto');
-    const other = sampleReport.summaries.find((row) => row.productGroup === 'other');
-    if (!bond || !crypto || !other) throw new Error('sample is missing rows');
+    if (!bond || !crypto) throw new Error('sample is missing rows');
 
     expect(cryptoLots).toHaveLength(3);
     expect(crypto.tradeCount).toBe(2);
@@ -96,9 +95,9 @@ describe('sample report', () => {
     expect(bond.isinOrId).toBe('DEMO00000001');
     expect(bond.taxBase?.isZero()).toBe(true);
     expect(isNotApplicable(bond.taxBase)).toBe(false);
-    expect(other.tradeCount).toBe(0);
-    expect(other.feesCzk.isZero()).toBe(true);
-    expect(isNotApplicable(other.feesCzk)).toBe(false);
+    expect(crypto.feesCzk.isZero()).toBe(true);
+    expect(isNotApplicable(crypto.feesCzk)).toBe(false);
+    expect(sampleReport.summaries.some((row) => row.tradeCount === 0)).toBe(false);
     expect(sampleReport.incomes).toHaveLength(0);
     expect(sampleReport.faq).toHaveLength(4);
 
@@ -130,14 +129,12 @@ describe('empty sections', () => {
     expect(preview.map((section) => [section.id, section.number, section.hidden])).toEqual([
       ['summary', 1, false],
       ['transactions', 2, false],
-      ['securities', null, true],
-      ['income', null, true],
       ['filing', 3, false],
       ['faq', 4, false],
     ]);
   });
 
-  it('keeps the sample income section collapsed and numbers FAQ as 4', () => {
+  it('omits the income section when the year has no yields and numbers FAQ as 5', () => {
     const printed = planSections(sampleReport, 'print');
     const preview = planSections(sampleReport, 'preview');
 
@@ -148,12 +145,10 @@ describe('empty sections', () => {
       'filing',
       'faq',
     ]);
+    expect(preview.map((section) => section.id)).toEqual(printed.map((section) => section.id));
     expect(printed.find((section) => section.id === 'faq')?.number).toBe(5);
     expect(printed.find((section) => section.id === 'filing')?.page).toBe('portrait');
-    expect(preview.find((section) => section.id === 'income')).toMatchObject({
-      hidden: true,
-      number: null,
-    });
+    expect(preview.find((section) => section.id === 'income')).toBeUndefined();
     expect(printed.find((section) => section.id === 'transactions')?.page).toBe('landscape');
     expect(printed.find((section) => section.id === 'summary')?.page).toBe('portrait');
     expect(printed.find((section) => section.id === 'faq')?.page).toBe('portrait');
@@ -186,9 +181,9 @@ describe('renderToString', () => {
     expect(preview).toContain('>0,00</span>');
     expect(preview).toContain(`${MINUS}1,22`);
     expect(preview).toContain('+30,75');
-    expect(preview).toContain('skryto v PDF');
-    expect(preview).toContain('data-section="income"');
-    expect(preview).toContain('data-hidden="true"');
+    expect(preview).not.toContain('skryto v PDF');
+    expect(preview).not.toContain('data-section="income"');
+    expect(preview).not.toContain('data-hidden="true"');
     expect(preview).toContain('data-section="faq" data-number="5"');
     expect(preview).not.toContain('NaN');
     expect(preview).not.toContain('undefined');
@@ -232,7 +227,8 @@ describe('renderToString', () => {
     expect(html).toContain('Vlastní souhrn');
     expect(html).toContain('Vlastní upozornění pro test.');
     expect(html).toContain('Vlastní otázka?');
-    expect(html).toContain('mimo tisk');
+    expect(html).not.toContain('mimo tisk');
+    expect(html).not.toContain('data-section="income"');
     expect(html).toContain('class="na">NEUVEDENO</span>');
     expect(html).not.toContain('>N/A<');
   });
