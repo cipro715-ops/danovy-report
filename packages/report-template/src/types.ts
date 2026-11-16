@@ -30,6 +30,10 @@ export interface TaxReport {
   /** Product groups the report actually contains (shown in the header). */
   readonly includedProductGroups: readonly ReportProductGroup[];
   readonly summaries: readonly ProductGroupSummary[];
+  /** Crypto sales by currency. Empty when the year has no crypto sales. */
+  readonly cryptoBreakdown: SalesBreakdown;
+  /** Securities sales by product type. Empty when the year has no securities sales. */
+  readonly securitiesBreakdown: SalesBreakdown;
   readonly lots: readonly RealizedLotRow[];
   readonly securities: readonly SecuritiesOperationRow[];
   readonly incomes: readonly IncomeRow[];
@@ -52,6 +56,41 @@ export interface ProductGroupSummary {
   readonly feesCzk: Decimal;
   /** Informational test status supplied with the data. Not a tax assessment. */
   readonly testNote: string;
+}
+
+/**
+ * One row of a sales breakdown.
+ * Amounts are sums of the same rounded lot figures as the overall summary.
+ * Dividends, coupons and interest are not included.
+ */
+export interface SalesBreakdownRow {
+  readonly key: string;
+  readonly label: string;
+  readonly saleCount: number;
+  readonly incomeCzk: Decimal;
+  readonly expenseCzk: Decimal;
+  readonly gainLossCzk: Decimal;
+  /**
+   * Proceeds of lots that passed the time test.
+   * The value test is never applied on this row.
+   */
+  readonly timeTestExemptCzk: Decimal;
+}
+
+/**
+ * Sales of one family, split by a label.
+ * Crypto uses the currency code. Securities use the product type
+ * (akcie, ETF, fondy, dluhopisy).
+ */
+export interface SalesBreakdown {
+  readonly rows: readonly SalesBreakdownRow[];
+  /** Sum of `rows`, from the same rounded lots, so it matches the family total. */
+  readonly total: Omit<SalesBreakdownRow, 'label'>;
+  /**
+   * Value test for the whole family (all crypto together, or all securities
+   * together). Shown only on the Celkem row.
+   */
+  readonly valueTestExempt: boolean;
 }
 
 /** One FIFO lot. Securities-only amounts are `null` when the product has none. */
@@ -156,6 +195,22 @@ export interface SummarySectionTexts {
     readonly gainLoss: string;
     readonly fees: string;
     readonly testNote: string;
+  };
+  /** Caption of the per-currency table. Editable. */
+  readonly cryptoBreakdownCaption: string;
+  readonly cryptoBreakdownRow: string;
+  /** Caption of the per-type securities table. Editable. */
+  readonly securitiesBreakdownCaption: string;
+  readonly securitiesBreakdownRow: string;
+  readonly breakdownTotal: string;
+  readonly valueTestWithin: string;
+  readonly valueTestAbove: string;
+  readonly breakdownColumns: {
+    readonly saleCount: string;
+    readonly income: string;
+    readonly expense: string;
+    readonly gainLoss: string;
+    readonly timeTestExempt: string;
   };
 }
 

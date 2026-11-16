@@ -2,6 +2,7 @@ import { decimal, type Decimal } from '@danovy-report/core';
 import type {
   ProductGroupSummary,
   RealizedLotRow,
+  SalesBreakdown,
   SecuritiesOperationRow,
   TaxReport,
 } from './types.js';
@@ -160,16 +161,20 @@ const summaries: readonly ProductGroupSummary[] = [
     feesCzk: bondFees,
     testNote: 'Informativní. Uvedený lot je držen déle než tři roky.',
   },
-  {
-    productGroup: 'other',
-    tradeCount: 0,
+];
+
+const emptyBreakdown: SalesBreakdown = {
+  rows: [],
+  total: {
+    key: 'total',
+    saleCount: 0,
     incomeCzk: zero,
     expenseCzk: zero,
     gainLossCzk: zero,
-    feesCzk: zero,
-    testNote: 'Žádný realizovaný obchod.',
+    timeTestExemptCzk: zero,
   },
-];
+  valueTestExempt: false,
+};
 
 export const sampleReport: TaxReport = {
   clientName: 'Ukázkový klient',
@@ -180,6 +185,8 @@ export const sampleReport: TaxReport = {
   issuedOn: '2026-11-03',
   includedProductGroups: ['crypto', 'bond'],
   summaries,
+  cryptoBreakdown: emptyBreakdown,
+  securitiesBreakdown: emptyBreakdown,
   lots: [...cryptoLots, bondLot],
   securities: [bondDetail],
   incomes: [],

@@ -1,4 +1,4 @@
-import { reportHasSecurities, reportHasTransactions } from './presentation.js';
+import { reportHasCrypto } from './presentation.js';
 import type { PlannedSection, ReportMode, ReportSectionId, TaxReport } from './types.js';
 
 const SECTION_ORDER = ['summary', 'transactions', 'securities', 'income', 'filing', 'faq'] as const;
@@ -23,7 +23,7 @@ export function sectionHasData(report: TaxReport, id: ReportSectionId): boolean 
     case 'income':
       return report.incomes.length > 0;
     case 'filing':
-      return reportHasTransactions(report);
+      return reportHasCrypto(report);
     case 'faq':
       return report.faq.length > 0;
     default: {
@@ -34,39 +34,18 @@ export function sectionHasData(report: TaxReport, id: ReportSectionId): boolean 
 }
 
 /**
- * A crypto-only report has no securities or dividend section to preview.
- * Other reports still collapse an empty section in preview.
- */
-function showsEmptyPlaceholder(report: TaxReport, id: ReportSectionId): boolean {
-  if (reportHasSecurities(report)) return true;
-  return id !== 'securities' && id !== 'income';
-}
-
-/**
  * Sections with rows are numbered in document order.
- * Empty sections disappear in print and stay collapsed in preview, without taking a number.
+ * Preview and print both omit an empty section, so it does not take a number.
+ * `mode` stays in the signature for callers that already pass it.
  */
 export function planSections(report: TaxReport, mode: ReportMode): readonly PlannedSection[] {
+  void mode;
   const planned: PlannedSection[] = [];
   let number = 0;
 
   for (const id of SECTION_ORDER) {
+    if (!sectionHasData(report, id)) continue;
     const copy = report.texts.sections[id];
-    const hasData = sectionHasData(report, id);
-    if (!hasData) {
-      if (mode === 'preview' && showsEmptyPlaceholder(report, id)) {
-        planned.push({
-          id,
-          title: copy.title,
-          number: null,
-          hidden: true,
-          emptyMessage: copy.emptyMessage,
-          page: SECTION_PAGE[id],
-        });
-      }
-      continue;
-    }
-
     number += 1;
     planned.push({
       id,

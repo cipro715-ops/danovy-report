@@ -9,7 +9,7 @@ import '@danovy-report/report-template/styles.css';
 <TaxReportView report={sampleReport} mode="preview" />;
 ```
 
-`mode` je `'preview'` nebo `'print'`. Prázdná sekce se v náhledu sbalí se štítkem „skryto v PDF“ a v tisku zmizí; zbylé sekce se přečíslují.
+`mode` je `'preview'` nebo `'print'`. Sekce bez dat se v náhledu i v tisku vynechá a zbylé se přečíslují. Výnosy (dividendy, kupóny, úroky) mají vlastní sekci jen tehdy, když v roce nějaké jsou. Ukázka zápisu do přiznání se týká prodeje kryptoměn, proto se u reportu bez kryptoměn neukáže.
 
 `null` v částce nebo textu znamená, že se pole na produkt nevztahuje, a vykreslí se jako text z `report.texts.notApplicable` (v ukázce „N/A“). Nula zůstává nulou. Texty sekcí, upozornění a FAQ jsou v `report.texts` a v `report.faq`, ne v JSX.
 

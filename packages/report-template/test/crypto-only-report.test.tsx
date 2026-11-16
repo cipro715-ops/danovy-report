@@ -65,14 +65,7 @@ describe('crypto-only report', () => {
   const report = withSecuritiesNote(taxReportForYear(importPlusoCsv(cryptoCsv), 2024, options));
 
   it('leaves securities rows in the data and hides them, with the sections, from the report', () => {
-    expect(report.summaries.map((row) => row.productGroup)).toEqual([
-      'crypto',
-      'stock',
-      'etf',
-      'fund',
-      'bond',
-      'other',
-    ]);
+    expect(report.summaries.map((row) => row.productGroup)).toEqual(['crypto']);
     expect(planSections(report, 'print').map((section) => section.id)).toEqual([
       'summary',
       'transactions',
@@ -122,7 +115,6 @@ describe('report that includes securities', () => {
     expect(printed).toContain('ETF');
     expect(printed).toContain('Fondy');
     expect(printed).toContain('Dluhopisy');
-    expect(printed).toContain('Ostatní investiční produkty');
     expect(printed).toContain('ISIN / ID');
     expect(printed).toContain('Doplňující údaje pro cenné papíry');
     expect(printed).toContain('Dividendy, úroky a ostatní výnosy');
@@ -133,8 +125,8 @@ describe('report that includes securities', () => {
     expect(preview).toContain('ISIN / ID');
     expect(preview).toContain('Doplňující údaje pro cenné papíry');
     expect(preview).toContain('data-section="securities"');
-    expect(preview).toContain('data-section="income"');
-    expect(preview).toContain('skryto v PDF');
+    expect(preview).not.toContain('data-section="income"');
+    expect(preview).not.toContain('skryto v PDF');
     expect(preview).not.toContain('Základ daně');
 
     const withFaq = renderToString(

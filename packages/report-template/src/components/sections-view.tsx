@@ -2,6 +2,7 @@ import { formatInteger } from '../format.js';
 import { reportHasSecurities } from '../presentation.js';
 import type { PlannedSection, TaxReport } from '../types.js';
 import { EditableFaq, EditableText } from './editable.js';
+import { SalesBreakdownTable } from './sales-breakdown.js';
 import {
   ColumnHeading,
   DateValue,
@@ -90,6 +91,32 @@ export function SummarySection({ report, number }: { report: TaxReport; number: 
           ))}
         </tbody>
       </table>
+      <SalesBreakdownTable
+        kind="crypto"
+        captionKey="summary.cryptoBreakdown"
+        caption={copy.cryptoBreakdownCaption}
+        rowHeader={copy.cryptoBreakdownRow}
+        breakdown={report.cryptoBreakdown}
+        columns={copy.breakdownColumns}
+        totalLabel={copy.breakdownTotal}
+        valueTestText={
+          report.cryptoBreakdown.valueTestExempt ? copy.valueTestWithin : copy.valueTestAbove
+        }
+        currencySuffix={suffix}
+      />
+      <SalesBreakdownTable
+        kind="securities"
+        captionKey="summary.securitiesBreakdown"
+        caption={copy.securitiesBreakdownCaption}
+        rowHeader={copy.securitiesBreakdownRow}
+        breakdown={report.securitiesBreakdown}
+        columns={copy.breakdownColumns}
+        totalLabel={copy.breakdownTotal}
+        valueTestText={
+          report.securitiesBreakdown.valueTestExempt ? copy.valueTestWithin : copy.valueTestAbove
+        }
+        currencySuffix={suffix}
+      />
       <EditableText textKey="summary.note" text={copy.note} className="footnote" />
       <EditableText textKey="currencyNote" text={report.texts.currencyNote} className="footnote" />
     </section>

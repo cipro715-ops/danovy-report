@@ -54,25 +54,15 @@ describe('fixture CSV through the core into the template', () => {
     expect(formatSignedMoneyCzk(yearReport.totals.gainLossCzk, 'Kč')).toBe('+51,12\u00A0Kč');
 
     const crypto = view.summaries.find((row) => row.productGroup === 'crypto');
-    const stock = view.summaries.find((row) => row.productGroup === 'stock');
-    const etf = view.summaries.find((row) => row.productGroup === 'etf');
-    const fund = view.summaries.find((row) => row.productGroup === 'fund');
-    const bond = view.summaries.find((row) => row.productGroup === 'bond');
-    const other = view.summaries.find((row) => row.productGroup === 'other');
-    if (!crypto || !stock || !etf || !fund || !bond || !other)
-      throw new Error('missing summary row');
+    if (!crypto) throw new Error('missing summary row');
 
+    expect(view.summaries.map((row) => row.productGroup)).toEqual(['crypto']);
     expect(crypto.tradeCount).toBe(2);
     expect(crypto.incomeCzk.equals(yearReport.totals.proceedsCzk)).toBe(true);
     expect(crypto.expenseCzk.equals(yearReport.totals.costsCzk)).toBe(true);
     expect(crypto.gainLossCzk.equals(yearReport.totals.gainLossCzk)).toBe(true);
     expect(crypto.feesCzk.isZero()).toBe(true);
     expect(isNotApplicable(crypto.feesCzk)).toBe(false);
-    for (const empty of [stock, etf, fund, bond]) {
-      expect(empty.tradeCount).toBe(0);
-      expect(empty.incomeCzk.isZero()).toBe(true);
-    }
-    expect(other.gainLossCzk.isZero()).toBe(true);
 
     expect(
       viaHelper.summaries
